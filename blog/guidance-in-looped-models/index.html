@@ -300,7 +300,18 @@ ninja.data = [{
               handler: () => {
                 window.location.href = "https://iclr-blog-track.github.io/home/";
               },
-            },{id: "post-who-watches-the-watcher-lessons-learned-from-evaluating-agent-monitors-and-auditors",
+            },{id: "post-why-do-short-windows-help-at-long-contexts-a-mechanistic-perspective",
+        
+          title: "Why do short windows help at long contexts? A mechanistic perspective",
+        
+        description: "Counterintuitively, shorter sliding windows lead to better long-context performance in hybrids of sliding window and full attention. We try to understand this phenomenon mechanistically, by looking at where attention heads, responsible for a crucial long-context modeling ability (i.e. in-context recall), emerge during pretraining.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/why-short-helps-long/";
+          
+        },
+      },{id: "post-who-watches-the-watcher-lessons-learned-from-evaluating-agent-monitors-and-auditors",
         
           title: "Who Watches the Watcher? Lessons Learned from Evaluating Agent Monitors and Auditors",
         
@@ -320,6 +331,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/when-b-is-correct/";
+          
+        },
+      },{id: "post-what-kronecker-preconditioners-cannot-see",
+        
+          title: "What Kronecker Preconditioners Cannot See",
+        
+        description: "Kronecker-factored gradient preconditioners trade storage and computation for a restricted model of second moments. We examine how factor fitting and Kronecker structure contribute distinct errors, and when coordinate-wise scaling can address the structural limitation.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/what-kronecker-preconditioners-cannot-see/";
           
         },
       },{id: "post-wrong-clips-right-categories-what-cross-modal-alignment-actually-learns",
@@ -344,6 +366,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/uncertainty-schur-convexity/";
           
         },
+      },{id: "post-two-roads-to-no-refusal-neuron-vs-refusal-direction",
+        
+          title: "Two Roads to No: Refusal Neuron vs Refusal Direction",
+        
+        description: "Two recent papers explain refusal in LLMs in two ways: as a single direction in the hidden state, and as a single neuron. We ask how the two are connected, on three models. They turn out to be two different handles on refusal: nearly interchangeable on Llama, the neuron stronger on Qwen, and the neuron weak on Gemma.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/two-roads-to-no/";
+          
+        },
       },{id: "post-two-fragments-or-silence",
         
           title: "Two Fragments, or Silence",
@@ -364,6 +397,28 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/toward-observability-in-physical-ai/";
+          
+        },
+      },{id: "post-slide-then-match-backpropagation-by-hand-without-chasing-indices",
+        
+          title: "Slide, then Match: Backpropagation by Hand Without Chasing Indices",
+        
+        description: "Autograd lets you train a network without ever deriving a gradient, but it cannot tell you what a custom backward pass should look like, or why yours is wrong. We distill matrix differential calculus into a procedure that lets a student, with only single-variable calculus and a first course in linear algebra, derive gradients by hand without the index tracking that modern layers make unmanageable. The procedure covers every layer of seven modern open-weight LLMs, including Llama, Gemma 3, and DeepSeek-V3, and we propose it as the way to teach backpropagation.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/slide-then-match/";
+          
+        },
+      },{id: "post-how-i-built-a-virtual-fitting-room-to-compare-sizes",
+        
+          title: "How I Built a Virtual Fitting Room to Compare Sizes",
+        
+        description: "I carried out a one-person feasibility study using an approximate avatar, measured factory T-shirt samples, and real try-on photos. The study showed visible changes in garment fit across sizes, with differences between the rendered hems and the worn photos.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/size-aware-virtual-fitting/";
           
         },
       },{id: "post-what-a-scaling-curve-leaves-out-inside-a-harness",
@@ -410,6 +465,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/rubrics-and-rl/";
           
         },
+      },{id: "post-reproducible-is-not-verified-lessons-from-pyod-39-s-pca-detector",
+        
+          title: "Reproducible Is Not Verified: Lessons from PyOD's PCA Detector",
+        
+        description: "Reproducing a result shows that code behaves the same way twice, not that it implements the method it cites. We illustrate this gap with PyOD's PCA detector. Its documentation references Shyu et al., but the anomaly score depends on the arbitrary sign of the eigenvectors and largely ignores the correlation structure. Because of this sign dependence, even ADBench's published PCA numbers turn out to be reproducible only with a scikit-learn version the benchmark never pinned. Although the deviation has been public since 2019, the detector nonetheless became a widely used baseline. Inspired by how security vulnerabilities are tracked, we sketch correctness advisories that link known deviations to the results they affect.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/reproducible-is-not-verified/";
+          
+        },
       },{id: "post-how-many-tasks-make-an-ai-evaluation-decision-repeatable",
         
           title: "How Many Tasks Make an AI Evaluation Decision Repeatable?",
@@ -430,6 +496,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/remembering-everything/";
+          
+        },
+      },{id: "post-preserving-the-tail-how-probabilistic-optimization-alignment-and-architectural-balancing-erode-epistemic-exceptions",
+        
+          title: "Preserving the Tail: How Probabilistic Optimization, Alignment, and Architectural Balancing Erode Epistemic Exceptions...",
+        
+        description: "AI systems are optimized to learn statistical regularities, allocate computational resources efficiently, and produce outputs that satisfy learned preference criteria. This post examines three representative mechanisms—maximum likelihood estimation, sparse routing in Mixture-of-Experts models, and preference-based alignment—through which structural disadvantages for low-probability epistemic exceptions may arise, and explores how human adaptation can create recursive convergence.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/preserving-the-tail/";
           
         },
       },{id: "post-what-are-we-actually-evolving-four-flaws-in-darwin-gödel-machine-s-polyglot-environment",
@@ -454,6 +531,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/one-recipe-for-flow-matching-geometries/";
           
         },
+      },{id: "post-the-many-homes-of-multidisciplinary-ai-the-publication-dilemma-and-scientific-exchange",
+        
+          title: "The Many Homes of Multidisciplinary AI: The Publication Dilemma and Scientific Exchange",
+        
+        description: "As AI becomes increasingly intertwined with other sciences, multidisciplinary researchers face choices about where to publish and which scientific communities to reach. Analyzing approximately 312,000 papers across 42 venues (2017–2025), we find growing AI representation in scientific journals but a declining share of AI research linked to other disciplines within traditional AI venues; an exploratory survey also reveals a gap between researchers' sense of belonging to the AI community and their sense that its conferences value their work. We discuss the trade-offs involved in publication choices, ways researchers can maintain connections across communities and extend the reach of their findings beyond their publication venue, and how publication venues can foster scientific exchange in both directions.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/multidisciplinary-ai/";
+          
+        },
       },{id: "post-does-a-verlet-like-orbit-transformer-respect-the-mirror",
         
           title: "Does a Verlet-Like Orbit Transformer Respect the Mirror?",
@@ -476,6 +564,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/megakernel-reuse-streaming-tts/";
           
         },
+      },{id: "post-mathematical-intuitions-behind-long-context-attention",
+        
+          title: "Mathematical Intuitions Behind Long-Context Attention",
+        
+        description: "Long-context transformers must preserve useful information from the past and read it efficiently. This article uses attention as an expectation and the cache as a memory representation to explain the costs and failure modes of representative approaches.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/mathematical-intuitions-behind-long-context-attention/";
+          
+        },
       },{id: "post-mamba-as-a-hierarchy-of-input-driven-linear-systems",
         
           title: "Mamba as a Hierarchy of Input-Driven Linear Systems",
@@ -487,6 +586,28 @@ ninja.data = [{
             window.location.href = "/2027/blog/mamba-input-driven/";
           
         },
+      },{id: "post-loopuno-a-free-lunch-for-speculating-looped-transformers",
+        
+          title: "LoopUno: A Free Lunch for Speculating Looped Transformers",
+        
+        description: "Looped Transformers have become popular this year because they keep the ability of a larger model with fewer parameters, at the cost of more computation on each token. We find that a simple LoRA adapter lets a looped Transformer use diffusion generation for self-speculative decoding and gives a speedup of up to 2× after one hour of training, and in this blog we study how the method works and what advantages and trade-offs it has against traditional speculative decoding.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/loopuno/";
+          
+        },
+      },{id: "post-scaling-small-llms-to-128k-reasoning-with-a-critic",
+        
+          title: "Scaling Small LLMs to 128K Reasoning with a Critic",
+        
+        description: "When training small LLMs with long chain-of-thought (CoT) reinforcement learning, we observe that performance gains are difficult to sustain: training may improve at intermediate stages but degrade later in the run. We trace this instability to two interacting causes: 1) the open-sourced data contains noisy or unverifiable labels and problems whose difficulty is poorly matched to the base model, leading to sparse or misleading reward signals; 2) over extremely long reasoning trajectories, the GRPO-style group-average baseline remains a coarse response-level reference, providing limited information for token-level credit assignment and leaving later-stage training vulnerable to performance degradation.  To address these challenges, we develop a critic-equipped GRPO recipe for long-CoT RL in small LLMs. On the data side, a three-stage pipeline audits and recalibrates the open-source data to the target checkpoint. On the algorithm side, we retain the group structure of GRPO, while introducing a learned value function to provide token-level credit assignment. We make a set of modifications to make this combination work reliably over long trajectories, and develop a diagnostic framework built upon the group structure to audit the critic throughout training.  This blog uses mathematical reasoning as a detailed case study to walk through the training recipe. The same complete recipe has also been applied to MiniCPM5-2B, yielding clear gains across multiple domains, as shown in Figure 1. Resource availability is described below.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/long-cot-with-a-critic/";
+          
+        },
       },{id: "post-learning-local-universes-neural-cellular-automata-as-decentralized-world-models",
         
           title: "Learning Local Universes: Neural Cellular Automata as decentralized world models",
@@ -496,6 +617,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/learning-local-universes/";
+          
+        },
+      },{id: "post-when-an-llm-gets-it-wrong-what-actually-went-wrong-revisiting-the-imperfective-paradox-in-large-language-models",
+        
+          title: "When an LLM Gets It Wrong, What Actually Went Wrong? Revisiting the Imperfective...",
+        
+        description: "An ACL 2026 Best Paper reports a Teleological Bias toward inferring event completion and a Calibration Crisis, where prompting reduces completion errors but disrupts valid entailments. We identify three recurring benchmark validity concerns and show that characteristic NLI errors often occur without corresponding culmination errors, undermining their reliability as evidence of Teleological Bias. We further examine how prompting shifts answers without reliably improving semantic judgments, show that aspectual classification remains a persistent bottleneck, and also reassess the representational evidence.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/imperfective-paradox/";
           
         },
       },{id: "post-halpern-iteration-accelerates-solving-high-order-monotone-variational-inequalities",
@@ -529,6 +661,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/glee-competition-lessons/";
+          
+        },
+      },{id: "post-why-are-ai-assisted-ml-papers-so-hard-to-follow",
+        
+          title: "Why Are AI-Assisted ML Papers So Hard to Follow?",
+        
+        description: "We examine three recurring patterns in AI-assisted scientific writing across complete manuscripts, controlled drafting experiments, and ten years of ICLR submissions (2018–2027). We also test whether targeted writing instructions can mitigate them.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/fluent-yet-hard-to-follow/";
           
         },
       },{id: "post-telling-a-small-misaligned-model-it-39-s-being-evaluated-barely-moves-its-misalignment",
@@ -579,7 +722,7 @@ ninja.data = [{
         
           title: "Don't Overthink Your Distributed Training",
         
-        description: "With PyTorch's DDP on up to 32 GPUs, communication accounts for at most about 6.5% of training time on V100 GPUs with Omni-Path, and at most about 5.5% on H100 GPUs with InfiniBand, across transformers, a CNN and a deep MLP. No communication-reduction method can save more than that, so for models that fit on one GPU, plain synchronous data parallelism leaves little to gain.",
+        description: "Communication is often described as the bottleneck of distributed training, and many methods aim to reduce it. We measure how large it actually is. With PyTorch's DDP on up to 32 GPUs, communication takes at most 6.5% of training time across transformer and CNN architectures. For models that fit on one GPU, on a well-connected cluster, plain DDP is hard to beat.",
         section: "Posts",
         handler: () => {
           
@@ -608,6 +751,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/discounted-regret-suffix-mixture/";
           
         },
+      },{id: "post-what-do-we-actually-mean-by-frequency-bias-in-neural-forecasting",
+        
+          title: "What Do We Actually Mean by Frequency Bias in Neural Forecasting?",
+        
+        description: "Neural forecasting papers routinely blame frequency bias for high-frequency errors, often citing classical spectral bias. Holding a Transformer fixed and manipulating only the data-generating process, we separate signal power, broadband noise, and latent map complexity to show why these mechanisms should not share one label.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/disambiguating-freq-bias-in-tsfm/";
+          
+        },
       },{id: "post-what-makes-a-good-toy-example-for-diffusion-models",
         
           title: "What Makes a Good Toy Example for Diffusion Models?",
@@ -617,6 +771,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/diffusion-toy-design/";
+          
+        },
+      },{id: "post-on-curiosity-predictive-inference-and-open-ended-discovery",
+        
+          title: "On curiosity, predictive inference, and open-ended discovery",
+        
+        description: "Even a sequence model capable of Bayes-optimal in-context prediction cannot drive open-ended epistemic exploration in general sequential environments. Drawing on Karl Popper's critique of pure induction, we examine why explicitly represented and falsifiable models remain essential, and how modern reasoning models and agent harnesses offer a path toward AI systems that conjecture, test, and refine world models.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/curiosity-predictive-inference/";
           
         },
       },{id: "post-consequence-persistence-admission-control-for-open-agent-meshes",
@@ -663,6 +828,28 @@ ninja.data = [{
             window.location.href = "/2027/blog/aligning-vdm-and-mdm/";
           
         },
+      },{id: "post-do-ai-generated-reviews-miss-obvious-red-flags",
+        
+          title: "Do AI-generated reviews miss obvious red flags?",
+        
+        description: "An introduction to AI as a reviewer. We conduct review experiments using the latest models on 200 ICLR 2027 submissions, and compare the results to human reviews and AI-detection scores. We include a breakdown of paper features preferred by AI against those preferred by humans, and conclude with review experiments using a well-written but absurd paper.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/ai-reviewers/";
+          
+        },
+      },{id: "post-show-me-the-incentive-and-i-ll-show-you-the-outcome-accuracy-is-not-automation-readiness",
+        
+          title: "Show Me the Incentive and I’ll Show You the Outcome: Accuracy Is Not...",
+        
+        description: "Accuracy tells us how often an LLM is right, but automating a task without a human depends on whether the model knows when it is wrong and on what a mistake costs. We introduce automation readiness, adapted from net benefit in clinical decision science, and find that across 28 open-weight models released over three years, accuracy rose steadily while models did not get better at flagging their own wrong answers. We argue this follows from how models are rewarded, since post-training and benchmarks score whether an answer is right, not whether a model knows when it is wrong.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/accuracy-is-not-automation-readiness/";
+          
+        },
       },{id: "post-a-two-lane-road-to-flow-matching",
         
           title: "A Two-Lane Road to Flow Matching",
@@ -683,6 +870,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/a-pass-is-not-a-guard/";
+          
+        },
+      },{id: "post-a-filesystem-with-history-is-a-world-model",
+        
+          title: "A filesystem with history is a world model",
+        
+        description: "Can a folder under version control serve as a world model for an agent? I store simulated cities and forests and eight real California reservoirs as git repositories and test what agents get from the history and a bundled simulator. Frontier agents repaired a slightly wrong simulator from the recorded history, while a smaller model gained much less.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/a-filesystem-with-history-is-a-world-model/";
           
         },
       },{id: "post-a-post-with-marimo-snippets",

@@ -41,7 +41,7 @@
               ]
             }
           }
-    </script> </d-front-matter> <header> <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top" role="navigation"> <div class="container"> <a class="navbar-brand title font-weight-lighter" href="/2027/"> ICLR Blogposts 2027 </a> <button class="navbar-toggler collapsed navbar-toggler-main" type="button" data-nav-toggle="navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation"> <span class="sr-only">Toggle navigation</span> <span class="icon-bar top-bar"></span> <span class="icon-bar middle-bar"></span> <span class="icon-bar bottom-bar"></span> </button> <div class="collapse navbar-collapse navbar-collapse-main" id="navbarNav"> <ul class="navbar-nav navbar-menu-list flex-nowrap"> <li class="nav-item "> <a class="nav-link" href="/2027/about/">about </a> </li> <li class="nav-item "> <a class="nav-link" href="/2027/call/">call for blogposts </a> </li> <li class="nav-item "> <a class="nav-link" href="/2027/submitting/">submitting </a> </li> <li class="nav-item "> <a class="nav-link" href="/2027/reviewing/">reviewing </a> </li> <li class="nav-item dropdown "> <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-nav-dropdown-toggle="true" aria-haspopup="true" aria-expanded="false">past iterations </a> <div class="dropdown-menu dropdown-menu-right" aria-labelledby="navbarDropdown"> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2027/"><strong>2027</strong></a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2026/">2026</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2025/">2025</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2024/">2024</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2023/">2023</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blog-track.github.io/home/" rel="external nofollow noopener" target="_blank">2022</a> </div> </li> <li class="nav-item"> <button id="search-toggle" type="button" title="Search" aria-label="Open search"> <span class="nav-link">ctrl k <i class="fa-solid fa-magnifying-glass"></i></span> </button> </li> <li class="toggle-container"> <button id="light-toggle" type="button" title="Change theme" aria-label="Change color theme"> <i class="fa-half-sun-moon" id="light-toggle-system"></i> <i class="fa-solid fa-moon" id="light-toggle-dark"></i> <i class="fa-solid fa-sun" id="light-toggle-light"></i> </button> </li> </ul> </div> </div> </nav> <progress id="progress" value="0"> <div class="progress-container"> <span class="progress-bar"></span> </div> </progress> </header> <div class="post distill"> <d-title> <h1>Same Collision, Different Prediction: A Lesson in JEPA Masking</h1> <p>We use a collision simulation to ask which cues a predictor learns when part of an object's history is hidden. Flipping a lamp while holding the collision fixed changed the predicted motion more after masked training, even when the lamp was an imperfect cue. The experiment illustrates how masking and the training data together shape what a predictor relies on.</p> </d-title> <d-byline></d-byline> <d-article> <d-contents> <nav class="l-text figcaption"> <h3>Contents</h3> <div> <a href="#same-collision-two-lamp-states">Same collision, two lamp states</a> </div> <div> <a href="#what-the-mask-hides">What the mask hides</a> </div> <div> <a href="#testing-what-the-model-learned">Testing what the model learned</a> </div> <div> <a href="#when-the-lamp-is-only-sometimes-right">When the lamp is only sometimes right</a> </div> <div> <a href="#a-shortcut-test-you-can-reuse">A shortcut test you can reuse</a> </div> </nav> </d-contents> <h2 id="same-collision-two-lamp-states">Same collision, two lamp states</h2> <p>Even when two rollouts show the exact same collision, flipping the lamp changes the context a predictor receives. In our experiment, the lamp is a separate input cue, and the puck’s motion and the mask stay fixed. A JEPA predictor uses the context it can see to infer target representations. We use the lamp flip to ask when object masking helps a model learn the dynamics and when it increases reliance on a shortcut.</p> <p>Try <strong>Lamp follows contact</strong> below. A rule that predicts motion when the striker makes contact gets all four trials right. A rule that predicts motion when the lamp is on gets the same score. Now choose <strong>Lamp varies independently</strong> and compare trials 3 and 4. The striker hits the puck in both trials, and the puck moves both times. The two rules disagree when the lamp is off.</p> <div class="l-page"> <iframe src="/2027/assets/html/2027-04-30-same-collision-different-prediction/contact-shortcut.html" title="Contact and lamp predictions in two toy datasets" width="100%" height="630" style="border: 0"></iframe> </div> <p>The lamp is a <em>shortcut</em>: its relationship to contact can make it useful for prediction even though it does nothing to the puck. Hiding the puck’s recent motion leaves the predictor with two possible clues. Which one will it learn to use?</p> <h2 id="what-the-mask-hides">What the mask hides</h2> <p>A joint-embedding predictive architecture, or JEPA, learns to predict a representation of a target from a representation of its context. In Causal-JEPA, the representations are organized into <em>object slots</em>. Each slot is a vector associated with an entity in the scene. That gives the training procedure a choice about which entity’s history to show the predictor.<d-cite key="nam2026causal"></d-cite></p> <p>During training, Causal-JEPA keeps the first frame’s slot as an identity anchor for a selected object and masks that object’s remaining history. The predictor is trained to fill in the missing history and forecast future slots. At test time it receives the full observed history. The intuition is that hiding recent puck positions takes away the easy option of extrapolating the puck’s own motion. The striker’s trajectory can then help explain what happened to it.<d-cite key="nam2026causal"></d-cite></p> <p>How useful the mask is depends on what the remaining slots contain. In the paper’s CLEVRER masking ablation, counterfactual accuracy per question increased from 47.68% to 68.81% for the VideoSAUR encoder when the number of masked objects went from zero to four. For SAVi, accuracy peaked at 60.19% with two masked objects and dropped to 34.06% with four. The paper’s analysis also allows correlated variables to be useful for prediction. Our lamp example isolates that possibility.<d-cite key="nam2026causal"></d-cite></p> <p>It helps to distinguish three changes. An <strong>object mask</strong> hides observations. A <strong>lamp flip</strong> changes one observed cue while holding the motion fixed. An <strong>action intervention</strong> varies an action that can change how the scene evolves. Do-JEPA studies the third kind by comparing action-conditioned rollouts from the same starting state.<d-cite key="resani2026dojepa"></d-cite></p> <h2 id="testing-what-the-model-learned">Testing what the model learned</h2> <p>We simulate two equal-mass discs. One approaches a stationary puck and either hits or misses it. The dataset contains equal numbers of hits and misses and leaves out grazing approaches. Each example gives the predictor two striker positions before contact, two recent puck positions after contact or closest approach, a lamp bit, and a flag indicating whether the puck history is hidden. The prediction is the puck’s two-dimensional displacement over the next unit of time. With the puck history visible, its velocity already gives enough information to predict the displacement exactly.</p> <p>We train the same two-hidden-layer predictor under two mask rates. One always sees the puck history. The other loses both recent puck positions with 50% probability for each training example. At the two endpoints of our comparison, the lamp either always agrees with contact or appears equally often in both states for each scene. Each condition uses five seeds, with 8,192 training scenes, 4,096 held-out scenes, and 600 updates per seed. Within each seed, the geometry, initial weights, and training budget are matched across conditions. We use two layers of 64 hidden units with SiLU activations and train with squared displacement loss and AdamW at a learning rate of 0.003.</p> <p>For every held-out scene, we predict once with the lamp off and once with it on. In the main test, the puck history is visible in both versions. We measure two quantities:</p> <ul> <li> <strong>Lamp sensitivity</strong> is the average distance between the two predicted displacements.</li> <li> <strong>Paired prediction error</strong> is the average distance from the predicted displacement to the true displacement, across both lamp states.</li> </ul> <p>Both are distances on a scale where the two disc radii sum to one. The first measures how much the predictor responds to the edited input. The second measures how accurate its forecasts are.</p> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-same-collision-different-prediction/paired-lamp-sensitivity-480.webp 480w,/2027/assets/img/2027-04-30-same-collision-different-prediction/paired-lamp-sensitivity-800.webp 800w,/2027/assets/img/2027-04-30-same-collision-different-prediction/paired-lamp-sensitivity-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-same-collision-different-prediction/paired-lamp-sensitivity.png" class="img-fluid" width="100%" height="auto" alt="Across five seeds, masking during training increases sensitivity to a perfectly coupled lamp. Training with independent lamp values reduces that sensitivity." loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <p>When the lamp always tracks contact during training, adding masking increases sensitivity from <strong>0.120 to 0.466</strong>, even though the puck history is visible at test time. Giving each training scene both lamp values brings the masked model’s sensitivity down to <strong>0.020</strong>. The second panel hides the puck history at test time as a separate stress test. Hidden history is a new input pattern for models trained without masking, so the visible-history panel is the primary comparison.</p> <p>This is a controlled test with simulator-provided object states and a small predictor. DINO-WM evaluates planning with pretrained visual features, and CF-JEPA tests control under visual distractors. A paired lamp test on learned video representations or a planning system would need its own experiment.<d-cite key="zhou2025dinowm,byrd2026cfjepa"></d-cite></p> <h2 id="when-the-lamp-is-only-sometimes-right">When the lamp is only sometimes right</h2> <p>Perfect agreement leaves the predictor with no training examples where contact and the lamp disagree. To see whether the effect extends to familiar cue combinations, we repeat training at five levels of lamp agreement: 50%, 62.5%, 75%, 87.5%, and 100%. At intermediate levels, we train on both lamp versions of each scene, weighting their losses by the probabilities of agreement and disagreement. The held-out test still gives both lamp states equal weight for each scene.</p> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-same-collision-different-prediction/lamp-coupling-sweep-480.webp 480w,/2027/assets/img/2027-04-30-same-collision-different-prediction/lamp-coupling-sweep-800.webp 800w,/2027/assets/img/2027-04-30-same-collision-different-prediction/lamp-coupling-sweep-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-same-collision-different-prediction/lamp-coupling-sweep.png" class="img-fluid" width="100%" height="auto" alt="With history visible at test time, masking increased lamp sensitivity at each measured agreement level. The largest change occurred at perfect agreement. Paired error for masked training was broadly steady through 87.5 percent agreement and jumped at 100 percent." loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <p>At <strong>87.5% agreement</strong>, both lamp states occur for each type of collision during training. Masking still increases sensitivity from <strong>0.017 to 0.073</strong>. All five seeds show higher sensitivity after masked training at each tested agreement level. The largest change occurs at perfect agreement, where the edited combination falls outside the training data.</p> <p>Notice what happens to the masked model between 50% and 87.5% agreement. Its paired prediction error decreases from <strong>0.117 to 0.104</strong>, while its sensitivity to the lamp increases from <strong>0.020 to 0.073</strong>. A predictor can improve on average and become more reliant on a particular cue at the same time. The paired comparison makes that reliance visible.</p> <h2 id="a-shortcut-test-you-can-reuse">A shortcut test you can reuse</h2> <p>Pick one cue whose relationship to the target could change outside training. Make paired test inputs that differ only in that cue, and keep the physical state and target fixed. Measure how much the prediction changes alongside how accurately it predicts both examples. Record whether each cue and state combination appeared during training, and report separate results if you test with a different observation mask.</p> <p>The useful question after masking is which clues are still available and whether they can stand in for one another in the training data. In our collision example, the puck’s motion came from contact in every condition. The models learned different roles for the lamp because they saw different patterns of agreement.</p> </d-article> <d-appendix> <d-footnote-list></d-footnote-list> <d-citation-list></d-citation-list> </d-appendix> <d-bibliography src="/2027/assets/bibliography/2027-04-30-same-collision-different-prediction.bib"></d-bibliography> <d-article> <h2 class="text-3xl font-semibold mb-4 mt-12">Enjoy Reading This Article?</h2> <p class="mb-2">Here are some more articles you might like to read next:</p> <ul class="list-disc pl-7 my-3 space-y-2 marker:text-[var(--global-theme-color)]"> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/who-watches-the-watcher/">Who Watches the Watcher? Lessons Learned from Evaluating Agent Monitors and Auditors</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/when-b-is-correct/">When B Is Correct</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/what-did-the-alignment-learn/">Wrong Clips, Right Categories: What Cross-Modal Alignment Actually Learns</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/uncertainty-schur-convexity/">The Fundamental Role of Schur-Convexity in Uncertainty Estimation</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/two-fragments-or-silence/">Two Fragments, or Silence</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/toward-observability-in-physical-ai/">Toward Observability in Physical AI: Offline Diagnostics for Imitation-Learning Policies in Robotics</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/scaling-curve-leaves-out/">What a Scaling Curve Leaves Out Inside a Harness</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/sac-massive-sim/">Getting SAC to Work on a Massively Parallel Simulator: An RL Journey With Off-Policy Algorithms</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/rubrics-and-rl/">Beyond Correctness: Can Rubrics Expand the Reasoning Frontier?</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/repeatable-evaluation-decisions/">How Many Tasks Make an AI Evaluation Decision Repeatable?</a> </li> </ul> <br> <br> </d-article> </div> <footer class="sticky-bottom mt-5" role="contentinfo"> <div class="container"> © Copyright 2026 ICLR Blog. Powered by <a href="https://jekyllrb.com/" target="_blank" rel="external nofollow noopener">Jekyll</a> with <a href="https://github.com/alshedivat/al-folio" rel="external nofollow noopener" target="_blank">al-folio</a> theme. Hosted by <a href="https://pages.github.com/" target="_blank" rel="external nofollow noopener">GitHub Pages</a>. Photos from <a href="https://unsplash.com" target="_blank" rel="external nofollow noopener">Unsplash</a>. </div> </footer> <script>
+    </script> </d-front-matter> <header> <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top" role="navigation"> <div class="container"> <a class="navbar-brand title font-weight-lighter" href="/2027/"> ICLR Blogposts 2027 </a> <button class="navbar-toggler collapsed navbar-toggler-main" type="button" data-nav-toggle="navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation"> <span class="sr-only">Toggle navigation</span> <span class="icon-bar top-bar"></span> <span class="icon-bar middle-bar"></span> <span class="icon-bar bottom-bar"></span> </button> <div class="collapse navbar-collapse navbar-collapse-main" id="navbarNav"> <ul class="navbar-nav navbar-menu-list flex-nowrap"> <li class="nav-item "> <a class="nav-link" href="/2027/about/">about </a> </li> <li class="nav-item "> <a class="nav-link" href="/2027/call/">call for blogposts </a> </li> <li class="nav-item "> <a class="nav-link" href="/2027/submitting/">submitting </a> </li> <li class="nav-item "> <a class="nav-link" href="/2027/reviewing/">reviewing </a> </li> <li class="nav-item dropdown "> <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-nav-dropdown-toggle="true" aria-haspopup="true" aria-expanded="false">past iterations </a> <div class="dropdown-menu dropdown-menu-right" aria-labelledby="navbarDropdown"> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2027/"><strong>2027</strong></a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2026/">2026</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2025/">2025</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2024/">2024</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2023/">2023</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blog-track.github.io/home/" rel="external nofollow noopener" target="_blank">2022</a> </div> </li> <li class="nav-item"> <button id="search-toggle" type="button" title="Search" aria-label="Open search"> <span class="nav-link">ctrl k <i class="fa-solid fa-magnifying-glass"></i></span> </button> </li> <li class="toggle-container"> <button id="light-toggle" type="button" title="Change theme" aria-label="Change color theme"> <i class="fa-half-sun-moon" id="light-toggle-system"></i> <i class="fa-solid fa-moon" id="light-toggle-dark"></i> <i class="fa-solid fa-sun" id="light-toggle-light"></i> </button> </li> </ul> </div> </div> </nav> <progress id="progress" value="0"> <div class="progress-container"> <span class="progress-bar"></span> </div> </progress> </header> <div class="post distill"> <d-title> <h1>Same Collision, Different Prediction: A Lesson in JEPA Masking</h1> <p>We use a collision simulation to ask which cues a predictor learns when part of an object's history is hidden. Flipping a lamp while holding the collision fixed changed the predicted motion more after masked training, even when the lamp was an imperfect cue. The experiment illustrates how masking and the training data together shape what a predictor relies on.</p> </d-title> <d-byline></d-byline> <d-article> <d-contents> <nav class="l-text figcaption"> <h3>Contents</h3> <div> <a href="#same-collision-two-lamp-states">Same collision, two lamp states</a> </div> <div> <a href="#what-the-mask-hides">What the mask hides</a> </div> <div> <a href="#testing-what-the-model-learned">Testing what the model learned</a> </div> <div> <a href="#when-the-lamp-is-only-sometimes-right">When the lamp is only sometimes right</a> </div> <div> <a href="#a-shortcut-test-you-can-reuse">A shortcut test you can reuse</a> </div> </nav> </d-contents> <h2 id="same-collision-two-lamp-states">Same collision, two lamp states</h2> <p>Even when two rollouts show the exact same collision, flipping the lamp changes the context a predictor receives. In our experiment, the lamp is a separate input cue, and the puck’s motion and the mask stay fixed. A JEPA predictor uses the context it can see to infer target representations. We use the lamp flip to ask when object masking helps a model learn the dynamics and when it increases reliance on a shortcut.</p> <p>Try <strong>Lamp follows contact</strong> below. A rule that predicts motion when the striker makes contact gets all four trials right. A rule that predicts motion when the lamp is on gets the same score. Now choose <strong>Lamp varies independently</strong> and compare trials 3 and 4. The striker hits the puck in both trials, and the puck moves both times. The two rules disagree when the lamp is off.</p> <div class="l-page"> <iframe src="/2027/assets/html/2027-04-30-same-collision-different-prediction/contact-shortcut.html" title="Contact and lamp predictions in two toy datasets" width="100%" height="630" style="border: 0"></iframe> </div> <p>The lamp is a <em>shortcut</em>: its relationship to contact can make it useful for prediction even though it does nothing to the puck. Hiding the puck’s recent motion leaves the predictor with two possible clues. Which one will it learn to use?</p> <h2 id="what-the-mask-hides">What the mask hides</h2> <p>A joint-embedding predictive architecture, or JEPA, learns to predict a representation of a target from a representation of its context. In Causal-JEPA, the representations are organized into <em>object slots</em>. Each slot is a vector associated with an entity in the scene. That gives the training procedure a choice about which entity’s history to show the predictor.<d-cite key="nam2026causal"></d-cite></p> <p>During training, Causal-JEPA keeps the first frame’s slot as an identity anchor for a selected object and masks that object’s remaining history. The predictor is trained to fill in the missing history and forecast future slots. At test time it receives the full observed history. The intuition is that hiding recent puck positions takes away the easy option of extrapolating the puck’s own motion. The striker’s trajectory can then help explain what happened to it.<d-cite key="nam2026causal"></d-cite></p> <p>How useful the mask is depends on what the remaining slots contain. In the paper’s CLEVRER masking ablation, counterfactual accuracy per question increased from 47.68% to 68.81% for the VideoSAUR encoder when the number of masked objects went from zero to four. For SAVi, accuracy peaked at 60.19% with two masked objects and dropped to 34.06% with four. The paper’s analysis also allows correlated variables to be useful for prediction. Our lamp example isolates that possibility.<d-cite key="nam2026causal"></d-cite></p> <p>It helps to distinguish three changes. An <strong>object mask</strong> hides observations. A <strong>lamp flip</strong> changes one observed cue while holding the motion fixed. An <strong>action intervention</strong> varies an action that can change how the scene evolves. Do-JEPA studies the third kind by comparing action-conditioned rollouts from the same starting state.<d-cite key="resani2026dojepa"></d-cite></p> <h2 id="testing-what-the-model-learned">Testing what the model learned</h2> <p>We simulate two equal-mass discs. One approaches a stationary puck and either hits or misses it. The dataset contains equal numbers of hits and misses and leaves out grazing approaches. Each example gives the predictor two striker positions before contact, two recent puck positions after contact or closest approach, a lamp bit, and a flag indicating whether the puck history is hidden. The prediction is the puck’s two-dimensional displacement over the next unit of time. With the puck history visible, its velocity already gives enough information to predict the displacement exactly.</p> <p>We train the same two-hidden-layer predictor under two mask rates. One always sees the puck history. The other loses both recent puck positions with 50% probability for each training example. At the two endpoints of our comparison, the lamp either always agrees with contact or appears equally often in both states for each scene. Each condition uses five seeds, with 8,192 training scenes, 4,096 held-out scenes, and 600 updates per seed. Within each seed, the geometry, initial weights, and training budget are matched across conditions. We use two layers of 64 hidden units with SiLU activations and train with squared displacement loss and AdamW at a learning rate of 0.003.</p> <p>For every held-out scene, we predict once with the lamp off and once with it on. In the main test, the puck history is visible in both versions. We measure two quantities:</p> <ul> <li> <strong>Lamp sensitivity</strong> is the average distance between the two predicted displacements.</li> <li> <strong>Paired prediction error</strong> is the average distance from the predicted displacement to the true displacement, across both lamp states.</li> </ul> <p>Both are distances on a scale where the two disc radii sum to one. The first measures how much the predictor responds to the edited input. The second measures how accurate its forecasts are.</p> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-same-collision-different-prediction/paired-lamp-sensitivity-480.webp 480w,/2027/assets/img/2027-04-30-same-collision-different-prediction/paired-lamp-sensitivity-800.webp 800w,/2027/assets/img/2027-04-30-same-collision-different-prediction/paired-lamp-sensitivity-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-same-collision-different-prediction/paired-lamp-sensitivity.png" class="img-fluid" width="100%" height="auto" alt="Across five seeds, masking during training increases sensitivity to a perfectly coupled lamp. Training with independent lamp values reduces that sensitivity." loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <p>When the lamp always tracks contact during training, adding masking increases sensitivity from <strong>0.120 to 0.466</strong>, even though the puck history is visible at test time. Giving each training scene both lamp values brings the masked model’s sensitivity down to <strong>0.020</strong>. The second panel hides the puck history at test time as a separate stress test. Hidden history is a new input pattern for models trained without masking, so the visible-history panel is the primary comparison.</p> <p>This is a controlled test with simulator-provided object states and a small predictor. DINO-WM evaluates planning with pretrained visual features, and CF-JEPA tests control under visual distractors. A paired lamp test on learned video representations or a planning system would need its own experiment.<d-cite key="zhou2025dinowm,byrd2026cfjepa"></d-cite></p> <h2 id="when-the-lamp-is-only-sometimes-right">When the lamp is only sometimes right</h2> <p>Perfect agreement leaves the predictor with no training examples where contact and the lamp disagree. To see whether the effect extends to familiar cue combinations, we repeat training at five levels of lamp agreement: 50%, 62.5%, 75%, 87.5%, and 100%. At intermediate levels, we train on both lamp versions of each scene, weighting their losses by the probabilities of agreement and disagreement. The held-out test still gives both lamp states equal weight for each scene.</p> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-same-collision-different-prediction/lamp-coupling-sweep-480.webp 480w,/2027/assets/img/2027-04-30-same-collision-different-prediction/lamp-coupling-sweep-800.webp 800w,/2027/assets/img/2027-04-30-same-collision-different-prediction/lamp-coupling-sweep-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-same-collision-different-prediction/lamp-coupling-sweep.png" class="img-fluid" width="100%" height="auto" alt="With history visible at test time, masking increased lamp sensitivity at each measured agreement level. The largest change occurred at perfect agreement. Paired error for masked training was broadly steady through 87.5 percent agreement and jumped at 100 percent." loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <p>At <strong>87.5% agreement</strong>, both lamp states occur for each type of collision during training. Masking still increases sensitivity from <strong>0.017 to 0.073</strong>. All five seeds show higher sensitivity after masked training at each tested agreement level. The largest change occurs at perfect agreement, where the edited combination falls outside the training data.</p> <p>Notice what happens to the masked model between 50% and 87.5% agreement. Its paired prediction error decreases from <strong>0.117 to 0.104</strong>, while its sensitivity to the lamp increases from <strong>0.020 to 0.073</strong>. A predictor can improve on average and become more reliant on a particular cue at the same time. The paired comparison makes that reliance visible.</p> <h2 id="a-shortcut-test-you-can-reuse">A shortcut test you can reuse</h2> <p>Pick one cue whose relationship to the target could change outside training. Make paired test inputs that differ only in that cue, and keep the physical state and target fixed. Measure how much the prediction changes alongside how accurately it predicts both examples. Record whether each cue and state combination appeared during training, and report separate results if you test with a different observation mask.</p> <p>The useful question after masking is which clues are still available and whether they can stand in for one another in the training data. In our collision example, the puck’s motion came from contact in every condition. The models learned different roles for the lamp because they saw different patterns of agreement.</p> </d-article> <d-appendix> <d-footnote-list></d-footnote-list> <d-citation-list></d-citation-list> </d-appendix> <d-bibliography src="/2027/assets/bibliography/2027-04-30-same-collision-different-prediction.bib"></d-bibliography> <d-article> <h2 class="text-3xl font-semibold mb-4 mt-12">Enjoy Reading This Article?</h2> <p class="mb-2">Here are some more articles you might like to read next:</p> <ul class="list-disc pl-7 my-3 space-y-2 marker:text-[var(--global-theme-color)]"> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/why-short-helps-long/">Why do short windows help at long contexts? A mechanistic perspective</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/who-watches-the-watcher/">Who Watches the Watcher? Lessons Learned from Evaluating Agent Monitors and Auditors</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/when-b-is-correct/">When B Is Correct</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/what-kronecker-preconditioners-cannot-see/">What Kronecker Preconditioners Cannot See</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/what-did-the-alignment-learn/">Wrong Clips, Right Categories: What Cross-Modal Alignment Actually Learns</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/uncertainty-schur-convexity/">The Fundamental Role of Schur-Convexity in Uncertainty Estimation</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/two-roads-to-no/">Two Roads to No: Refusal Neuron vs Refusal Direction</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/two-fragments-or-silence/">Two Fragments, or Silence</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/toward-observability-in-physical-ai/">Toward Observability in Physical AI: Offline Diagnostics for Imitation-Learning Policies in Robotics</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/slide-then-match/">Slide, then Match: Backpropagation by Hand Without Chasing Indices</a> </li> </ul> <br> <br> </d-article> </div> <footer class="sticky-bottom mt-5" role="contentinfo"> <div class="container"> © Copyright 2026 ICLR Blog. Powered by <a href="https://jekyllrb.com/" target="_blank" rel="external nofollow noopener">Jekyll</a> with <a href="https://github.com/alshedivat/al-folio" rel="external nofollow noopener" target="_blank">al-folio</a> theme. Hosted by <a href="https://pages.github.com/" target="_blank" rel="external nofollow noopener">GitHub Pages</a>. Photos from <a href="https://unsplash.com" target="_blank" rel="external nofollow noopener">Unsplash</a>. </div> </footer> <script>
   window.alFolio = {
     compatBootstrap: false
   };
@@ -129,7 +129,18 @@ ninja.data = [{
               handler: () => {
                 window.location.href = "https://iclr-blog-track.github.io/home/";
               },
-            },{id: "post-who-watches-the-watcher-lessons-learned-from-evaluating-agent-monitors-and-auditors",
+            },{id: "post-why-do-short-windows-help-at-long-contexts-a-mechanistic-perspective",
+        
+          title: "Why do short windows help at long contexts? A mechanistic perspective",
+        
+        description: "Counterintuitively, shorter sliding windows lead to better long-context performance in hybrids of sliding window and full attention. We try to understand this phenomenon mechanistically, by looking at where attention heads, responsible for a crucial long-context modeling ability (i.e. in-context recall), emerge during pretraining.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/why-short-helps-long/";
+          
+        },
+      },{id: "post-who-watches-the-watcher-lessons-learned-from-evaluating-agent-monitors-and-auditors",
         
           title: "Who Watches the Watcher? Lessons Learned from Evaluating Agent Monitors and Auditors",
         
@@ -149,6 +160,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/when-b-is-correct/";
+          
+        },
+      },{id: "post-what-kronecker-preconditioners-cannot-see",
+        
+          title: "What Kronecker Preconditioners Cannot See",
+        
+        description: "Kronecker-factored gradient preconditioners trade storage and computation for a restricted model of second moments. We examine how factor fitting and Kronecker structure contribute distinct errors, and when coordinate-wise scaling can address the structural limitation.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/what-kronecker-preconditioners-cannot-see/";
           
         },
       },{id: "post-wrong-clips-right-categories-what-cross-modal-alignment-actually-learns",
@@ -173,6 +195,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/uncertainty-schur-convexity/";
           
         },
+      },{id: "post-two-roads-to-no-refusal-neuron-vs-refusal-direction",
+        
+          title: "Two Roads to No: Refusal Neuron vs Refusal Direction",
+        
+        description: "Two recent papers explain refusal in LLMs in two ways: as a single direction in the hidden state, and as a single neuron. We ask how the two are connected, on three models. They turn out to be two different handles on refusal: nearly interchangeable on Llama, the neuron stronger on Qwen, and the neuron weak on Gemma.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/two-roads-to-no/";
+          
+        },
       },{id: "post-two-fragments-or-silence",
         
           title: "Two Fragments, or Silence",
@@ -193,6 +226,28 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/toward-observability-in-physical-ai/";
+          
+        },
+      },{id: "post-slide-then-match-backpropagation-by-hand-without-chasing-indices",
+        
+          title: "Slide, then Match: Backpropagation by Hand Without Chasing Indices",
+        
+        description: "Autograd lets you train a network without ever deriving a gradient, but it cannot tell you what a custom backward pass should look like, or why yours is wrong. We distill matrix differential calculus into a procedure that lets a student, with only single-variable calculus and a first course in linear algebra, derive gradients by hand without the index tracking that modern layers make unmanageable. The procedure covers every layer of seven modern open-weight LLMs, including Llama, Gemma 3, and DeepSeek-V3, and we propose it as the way to teach backpropagation.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/slide-then-match/";
+          
+        },
+      },{id: "post-how-i-built-a-virtual-fitting-room-to-compare-sizes",
+        
+          title: "How I Built a Virtual Fitting Room to Compare Sizes",
+        
+        description: "I carried out a one-person feasibility study using an approximate avatar, measured factory T-shirt samples, and real try-on photos. The study showed visible changes in garment fit across sizes, with differences between the rendered hems and the worn photos.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/size-aware-virtual-fitting/";
           
         },
       },{id: "post-what-a-scaling-curve-leaves-out-inside-a-harness",
@@ -239,6 +294,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/rubrics-and-rl/";
           
         },
+      },{id: "post-reproducible-is-not-verified-lessons-from-pyod-39-s-pca-detector",
+        
+          title: "Reproducible Is Not Verified: Lessons from PyOD's PCA Detector",
+        
+        description: "Reproducing a result shows that code behaves the same way twice, not that it implements the method it cites. We illustrate this gap with PyOD's PCA detector. Its documentation references Shyu et al., but the anomaly score depends on the arbitrary sign of the eigenvectors and largely ignores the correlation structure. Because of this sign dependence, even ADBench's published PCA numbers turn out to be reproducible only with a scikit-learn version the benchmark never pinned. Although the deviation has been public since 2019, the detector nonetheless became a widely used baseline. Inspired by how security vulnerabilities are tracked, we sketch correctness advisories that link known deviations to the results they affect.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/reproducible-is-not-verified/";
+          
+        },
       },{id: "post-how-many-tasks-make-an-ai-evaluation-decision-repeatable",
         
           title: "How Many Tasks Make an AI Evaluation Decision Repeatable?",
@@ -259,6 +325,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/remembering-everything/";
+          
+        },
+      },{id: "post-preserving-the-tail-how-probabilistic-optimization-alignment-and-architectural-balancing-erode-epistemic-exceptions",
+        
+          title: "Preserving the Tail: How Probabilistic Optimization, Alignment, and Architectural Balancing Erode Epistemic Exceptions...",
+        
+        description: "AI systems are optimized to learn statistical regularities, allocate computational resources efficiently, and produce outputs that satisfy learned preference criteria. This post examines three representative mechanisms—maximum likelihood estimation, sparse routing in Mixture-of-Experts models, and preference-based alignment—through which structural disadvantages for low-probability epistemic exceptions may arise, and explores how human adaptation can create recursive convergence.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/preserving-the-tail/";
           
         },
       },{id: "post-what-are-we-actually-evolving-four-flaws-in-darwin-gödel-machine-s-polyglot-environment",
@@ -283,6 +360,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/one-recipe-for-flow-matching-geometries/";
           
         },
+      },{id: "post-the-many-homes-of-multidisciplinary-ai-the-publication-dilemma-and-scientific-exchange",
+        
+          title: "The Many Homes of Multidisciplinary AI: The Publication Dilemma and Scientific Exchange",
+        
+        description: "As AI becomes increasingly intertwined with other sciences, multidisciplinary researchers face choices about where to publish and which scientific communities to reach. Analyzing approximately 312,000 papers across 42 venues (2017–2025), we find growing AI representation in scientific journals but a declining share of AI research linked to other disciplines within traditional AI venues; an exploratory survey also reveals a gap between researchers' sense of belonging to the AI community and their sense that its conferences value their work. We discuss the trade-offs involved in publication choices, ways researchers can maintain connections across communities and extend the reach of their findings beyond their publication venue, and how publication venues can foster scientific exchange in both directions.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/multidisciplinary-ai/";
+          
+        },
       },{id: "post-does-a-verlet-like-orbit-transformer-respect-the-mirror",
         
           title: "Does a Verlet-Like Orbit Transformer Respect the Mirror?",
@@ -305,6 +393,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/megakernel-reuse-streaming-tts/";
           
         },
+      },{id: "post-mathematical-intuitions-behind-long-context-attention",
+        
+          title: "Mathematical Intuitions Behind Long-Context Attention",
+        
+        description: "Long-context transformers must preserve useful information from the past and read it efficiently. This article uses attention as an expectation and the cache as a memory representation to explain the costs and failure modes of representative approaches.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/mathematical-intuitions-behind-long-context-attention/";
+          
+        },
       },{id: "post-mamba-as-a-hierarchy-of-input-driven-linear-systems",
         
           title: "Mamba as a Hierarchy of Input-Driven Linear Systems",
@@ -316,6 +415,28 @@ ninja.data = [{
             window.location.href = "/2027/blog/mamba-input-driven/";
           
         },
+      },{id: "post-loopuno-a-free-lunch-for-speculating-looped-transformers",
+        
+          title: "LoopUno: A Free Lunch for Speculating Looped Transformers",
+        
+        description: "Looped Transformers have become popular this year because they keep the ability of a larger model with fewer parameters, at the cost of more computation on each token. We find that a simple LoRA adapter lets a looped Transformer use diffusion generation for self-speculative decoding and gives a speedup of up to 2× after one hour of training, and in this blog we study how the method works and what advantages and trade-offs it has against traditional speculative decoding.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/loopuno/";
+          
+        },
+      },{id: "post-scaling-small-llms-to-128k-reasoning-with-a-critic",
+        
+          title: "Scaling Small LLMs to 128K Reasoning with a Critic",
+        
+        description: "When training small LLMs with long chain-of-thought (CoT) reinforcement learning, we observe that performance gains are difficult to sustain: training may improve at intermediate stages but degrade later in the run. We trace this instability to two interacting causes: 1) the open-sourced data contains noisy or unverifiable labels and problems whose difficulty is poorly matched to the base model, leading to sparse or misleading reward signals; 2) over extremely long reasoning trajectories, the GRPO-style group-average baseline remains a coarse response-level reference, providing limited information for token-level credit assignment and leaving later-stage training vulnerable to performance degradation.  To address these challenges, we develop a critic-equipped GRPO recipe for long-CoT RL in small LLMs. On the data side, a three-stage pipeline audits and recalibrates the open-source data to the target checkpoint. On the algorithm side, we retain the group structure of GRPO, while introducing a learned value function to provide token-level credit assignment. We make a set of modifications to make this combination work reliably over long trajectories, and develop a diagnostic framework built upon the group structure to audit the critic throughout training.  This blog uses mathematical reasoning as a detailed case study to walk through the training recipe. The same complete recipe has also been applied to MiniCPM5-2B, yielding clear gains across multiple domains, as shown in Figure 1. Resource availability is described below.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/long-cot-with-a-critic/";
+          
+        },
       },{id: "post-learning-local-universes-neural-cellular-automata-as-decentralized-world-models",
         
           title: "Learning Local Universes: Neural Cellular Automata as decentralized world models",
@@ -325,6 +446,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/learning-local-universes/";
+          
+        },
+      },{id: "post-when-an-llm-gets-it-wrong-what-actually-went-wrong-revisiting-the-imperfective-paradox-in-large-language-models",
+        
+          title: "When an LLM Gets It Wrong, What Actually Went Wrong? Revisiting the Imperfective...",
+        
+        description: "An ACL 2026 Best Paper reports a Teleological Bias toward inferring event completion and a Calibration Crisis, where prompting reduces completion errors but disrupts valid entailments. We identify three recurring benchmark validity concerns and show that characteristic NLI errors often occur without corresponding culmination errors, undermining their reliability as evidence of Teleological Bias. We further examine how prompting shifts answers without reliably improving semantic judgments, show that aspectual classification remains a persistent bottleneck, and also reassess the representational evidence.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/imperfective-paradox/";
           
         },
       },{id: "post-halpern-iteration-accelerates-solving-high-order-monotone-variational-inequalities",
@@ -358,6 +490,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/glee-competition-lessons/";
+          
+        },
+      },{id: "post-why-are-ai-assisted-ml-papers-so-hard-to-follow",
+        
+          title: "Why Are AI-Assisted ML Papers So Hard to Follow?",
+        
+        description: "We examine three recurring patterns in AI-assisted scientific writing across complete manuscripts, controlled drafting experiments, and ten years of ICLR submissions (2018–2027). We also test whether targeted writing instructions can mitigate them.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/fluent-yet-hard-to-follow/";
           
         },
       },{id: "post-telling-a-small-misaligned-model-it-39-s-being-evaluated-barely-moves-its-misalignment",
@@ -408,7 +551,7 @@ ninja.data = [{
         
           title: "Don't Overthink Your Distributed Training",
         
-        description: "With PyTorch's DDP on up to 32 GPUs, communication accounts for at most about 6.5% of training time on V100 GPUs with Omni-Path, and at most about 5.5% on H100 GPUs with InfiniBand, across transformers, a CNN and a deep MLP. No communication-reduction method can save more than that, so for models that fit on one GPU, plain synchronous data parallelism leaves little to gain.",
+        description: "Communication is often described as the bottleneck of distributed training, and many methods aim to reduce it. We measure how large it actually is. With PyTorch's DDP on up to 32 GPUs, communication takes at most 6.5% of training time across transformer and CNN architectures. For models that fit on one GPU, on a well-connected cluster, plain DDP is hard to beat.",
         section: "Posts",
         handler: () => {
           
@@ -437,6 +580,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/discounted-regret-suffix-mixture/";
           
         },
+      },{id: "post-what-do-we-actually-mean-by-frequency-bias-in-neural-forecasting",
+        
+          title: "What Do We Actually Mean by Frequency Bias in Neural Forecasting?",
+        
+        description: "Neural forecasting papers routinely blame frequency bias for high-frequency errors, often citing classical spectral bias. Holding a Transformer fixed and manipulating only the data-generating process, we separate signal power, broadband noise, and latent map complexity to show why these mechanisms should not share one label.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/disambiguating-freq-bias-in-tsfm/";
+          
+        },
       },{id: "post-what-makes-a-good-toy-example-for-diffusion-models",
         
           title: "What Makes a Good Toy Example for Diffusion Models?",
@@ -446,6 +600,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/diffusion-toy-design/";
+          
+        },
+      },{id: "post-on-curiosity-predictive-inference-and-open-ended-discovery",
+        
+          title: "On curiosity, predictive inference, and open-ended discovery",
+        
+        description: "Even a sequence model capable of Bayes-optimal in-context prediction cannot drive open-ended epistemic exploration in general sequential environments. Drawing on Karl Popper's critique of pure induction, we examine why explicitly represented and falsifiable models remain essential, and how modern reasoning models and agent harnesses offer a path toward AI systems that conjecture, test, and refine world models.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/curiosity-predictive-inference/";
           
         },
       },{id: "post-consequence-persistence-admission-control-for-open-agent-meshes",
@@ -492,6 +657,28 @@ ninja.data = [{
             window.location.href = "/2027/blog/aligning-vdm-and-mdm/";
           
         },
+      },{id: "post-do-ai-generated-reviews-miss-obvious-red-flags",
+        
+          title: "Do AI-generated reviews miss obvious red flags?",
+        
+        description: "An introduction to AI as a reviewer. We conduct review experiments using the latest models on 200 ICLR 2027 submissions, and compare the results to human reviews and AI-detection scores. We include a breakdown of paper features preferred by AI against those preferred by humans, and conclude with review experiments using a well-written but absurd paper.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/ai-reviewers/";
+          
+        },
+      },{id: "post-show-me-the-incentive-and-i-ll-show-you-the-outcome-accuracy-is-not-automation-readiness",
+        
+          title: "Show Me the Incentive and I’ll Show You the Outcome: Accuracy Is Not...",
+        
+        description: "Accuracy tells us how often an LLM is right, but automating a task without a human depends on whether the model knows when it is wrong and on what a mistake costs. We introduce automation readiness, adapted from net benefit in clinical decision science, and find that across 28 open-weight models released over three years, accuracy rose steadily while models did not get better at flagging their own wrong answers. We argue this follows from how models are rewarded, since post-training and benchmarks score whether an answer is right, not whether a model knows when it is wrong.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/accuracy-is-not-automation-readiness/";
+          
+        },
       },{id: "post-a-two-lane-road-to-flow-matching",
         
           title: "A Two-Lane Road to Flow Matching",
@@ -512,6 +699,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/a-pass-is-not-a-guard/";
+          
+        },
+      },{id: "post-a-filesystem-with-history-is-a-world-model",
+        
+          title: "A filesystem with history is a world model",
+        
+        description: "Can a folder under version control serve as a world model for an agent? I store simulated cities and forests and eight real California reservoirs as git repositories and test what agents get from the history and a bundled simulator. Frontier agents repaired a slightly wrong simulator from the recorded history, while a smaller model gained much less.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/a-filesystem-with-history-is-a-world-model/";
           
         },
       },{id: "post-a-post-with-marimo-snippets",
