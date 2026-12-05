@@ -112,7 +112,7 @@
 <span class="n">end</span><span class="p">.</span><span class="nf">record</span><span class="p">()</span>
 <span class="n">torch</span><span class="p">.</span><span class="n">cuda</span><span class="p">.</span><span class="nf">synchronize</span><span class="p">()</span>
 <span class="c1"># T_comm = start.elapsed_time(end)
-</span><span class="n">opt</span><span class="p">.</span><span class="nf">step</span><span class="p">()</span></code></pre></figure> <figcaption> <p>The gradient synchronisation step in the four variants of the training loop.</p> </figcaption> </figure> <p><strong>From run times to communication ratios.</strong> We define the communication ratio of a method as the share of its run time spent on communication that is not hidden behind computation. For DDP, it is whatever DDP’s run time adds on top of the same training step without communication, NoCom-DDP:</p> \[R_\text{DDP} = \frac{T^\text{run}_\text{DDP} - T^\text{run}_\text{NoCom-DDP}}{T^\text{run}_\text{DDP}}.\] <p>This counts the communication that DDP fails to hide behind the backward pass. Since both runs include DDP’s own bookkeeping, it is not counted as communication. When noise makes DDP run slightly faster than NoCom-DDP, \(R_\text{DDP}\) comes out slightly negative, and we clip it to zero.</p> <p>AR performs all the work of a training step, computation and communication, without overlapping them. Assuming its all-reduces take as long as those timed in Sync-AR, its communication ratio is simply the measured communication time over its run time:</p> \[R_\text{AR} = \frac{T^\text{comm}_\text{Sync-AR}}{T^\text{run}_\text{AR}}.\] <p>We use Sync-AR only for its communication time, because the synchronisation itself is costly. For ConvNeXt V2, Sync-AR is about 3% slower than AR even on a single node, as the GPUs sit idle at each barrier. This idle time is not counted in \(T^\text{comm}_\text{Sync-AR}\), but it inflates Sync-AR’s run time.</p> <p>All run times are measured over 21 training steps, after one warm-up step, and each configuration is repeated 3 times. The repetitions agree closely, so the figures show their median. To make this benchmark more reproducible, we will make the code for these experiments available. We use the Benchopt framework <d-cite key="benchopt"></d-cite> to run the benchmarks and log the results, which allows for easy reproduction of the results.</p> <h3 id="results">Results</h3> <p><strong>Transformer Models.</strong> We benchmark the communication time on GPT-2 small and GPT-2 medium, with a fixed sequence length of 1024 tokens. We use the GPT-2 model definition from the PyTorch reference implementation of llm.c <d-cite key="llmc"></d-cite>, itself derived from nanoGPT <d-cite key="nanogpt"></d-cite>. We remove the bias terms from the linear layers and the LayerNorms of the transformer blocks. It is trained on the FineWeb <d-cite key="fineweb"></d-cite> tokens prepared for modded-nanogpt <d-cite key="modded-nanogpt"></d-cite>. On the V100 partition, we train GPT-2 small with a batch size of 8 per GPU, the largest that fits in 16 GB in fp32. We only run GPT-2 medium on the H100 partition: on the V100s, a batch of 4 sequences per GPU already runs out of memory with DDP. On the H100 partition, both models use a batch size of 32 per GPU, while memory would allow up to 64 sequences for GPT-2 small and 40 for GPT-2 medium. Smaller batches make each step cheaper to compute, which pushes the communication ratio up: on H100, our measurements are, if anything, pessimistic.</p> <figure class="toggle"> <input type="radio" name="nanogpt" id="nanogpt-h100" checked> <input type="radio" name="nanogpt" id="nanogpt-medium-h100"> <input type="radio" name="nanogpt" id="nanogpt-v100"> <div class="seg"> <label for="nanogpt-h100">GPT-2 small, H100</label><label for="nanogpt-medium-h100">GPT-2 medium, H100</label><label for="nanogpt-v100">GPT-2 small, V100</label> </div> <img src="/2027/assets/img/2027-04-30-distributed-training/communication_ratio_nanogpt_h100.svg" alt="GPT-2 small communication ratio on H100"> <img src="/2027/assets/img/2027-04-30-distributed-training/communication_ratio_nanogpt_medium_h100.svg" alt="GPT-2 medium communication ratio on H100"> <img src="/2027/assets/img/2027-04-30-distributed-training/communication_ratio_nanogpt_v100.svg" alt="GPT-2 small communication ratio on V100"> <figcaption> <p>Communication ratio for GPT-2 small and medium</p> </figcaption> </figure> <figure class="toggle"> <input type="radio" name="rt-nanogpt" id="rt-nanogpt-h100" checked> <input type="radio" name="rt-nanogpt" id="rt-nanogpt-medium-h100"> <input type="radio" name="rt-nanogpt" id="rt-nanogpt-v100"> <div class="seg"> <label for="rt-nanogpt-h100">GPT-2 small, H100</label><label for="rt-nanogpt-medium-h100">GPT-2 medium, H100</label><label for="rt-nanogpt-v100">GPT-2 small, V100</label> </div> <img src="/2027/assets/img/2027-04-30-distributed-training/run_time_nanogpt_h100.svg" alt="GPT-2 small run time on H100"> <img src="/2027/assets/img/2027-04-30-distributed-training/run_time_nanogpt_medium_h100.svg" alt="GPT-2 medium run time on H100"> <img src="/2027/assets/img/2027-04-30-distributed-training/run_time_nanogpt_v100.svg" alt="GPT-2 small run time on V100"> <figcaption> <p>Run time of 21 training steps for GPT-2 small and medium. PowerSGD is discussed under Gradient compression below.</p> </figcaption> </figure> <p>DDP keeps the communication ratio of GPT-2 small at or below 5% on the H100 partition and 6.4% on the V100 partition, at all scales. Without overlap (AR), the ratio grows with the number of nodes, up to 14% on H100 and 18% on V100 at 8 nodes: DDP hides about two thirds of the communication. GPT-2 medium behaves almost exactly like GPT-2 small: its gradients are about three times larger, but its communication time only doubles, as does the computation of each step, so the ratios stay at 14% for AR and 5.5% for DDP at 8 nodes.</p> <p><strong>Convolutional Neural Networks.</strong> We benchmark ConvNeXt V2 Tiny <d-cite key="convnextv2"></d-cite> on random images of size 224×224, generated directly on the GPU, with a batch size of 64 per GPU on the V100 partition and 128 per GPU on the H100 partition. Since we only measure time, the content of the data does not matter, and random data removes any dataloading cost from the measurements.</p> <figure class="toggle"> <input type="radio" name="convnext" id="convnext-h100" checked> <input type="radio" name="convnext" id="convnext-v100"> <div class="seg"> <label for="convnext-h100">H100</label><label for="convnext-v100">V100</label> </div> <img src="/2027/assets/img/2027-04-30-distributed-training/communication_ratio_conv_h100.svg" alt="ConvNeXt V2 communication ratio on H100"> <img src="/2027/assets/img/2027-04-30-distributed-training/communication_ratio_conv_v100.svg" alt="ConvNeXt V2 communication ratio on V100"> <figcaption> <p>Communication ratio for ConvNeXt V2 on the H100 and V100 partitions</p> </figcaption> </figure> <figure class="toggle"> <input type="radio" name="rt-convnext" id="rt-convnext-h100" checked> <input type="radio" name="rt-convnext" id="rt-convnext-v100"> <div class="seg"> <label for="rt-convnext-h100">H100</label><label for="rt-convnext-v100">V100</label> </div> <img src="/2027/assets/img/2027-04-30-distributed-training/run_time_conv_h100.svg" alt="ConvNeXt V2 run time on H100"> <img src="/2027/assets/img/2027-04-30-distributed-training/run_time_conv_v100.svg" alt="ConvNeXt V2 run time on V100"> <figcaption> <p>Run time of 21 training steps for ConvNeXt V2 on the H100 and V100 partitions. PowerSGD is discussed under Gradient compression below.</p> </figcaption> </figure> <p>Without overlap (AR), the communication ratio grows steadily with the number of nodes, reaching 11% on H100 and 14% on V100 at 8 nodes. DDP hides almost all of it: its ratio stays at or below 2% on H100 and 3% on V100.</p> <p><strong>MLP.</strong> To see how the benefit of overlapping depends on the depth of the model, we benchmark two MLPs of width 4000 (bias-free linear layers with ReLU activations, trained with a squared loss on random data): one with a single layer, and one with 16 layers. The batch size is set to 12k per GPU, and the models are trained on the V100 partition.</p> <p>MLPs are not representative of the models used in practice, but they make the role of depth easy to isolate: in a deep MLP, the backward pass of each layer can be computed while the gradients of the layers after it are communicated. Note that the communication ratio also depends directly on the batch size: larger batches mean more computation per all-reduce, and therefore a lower ratio.</p> <figure class="toggle"> <input type="radio" name="mlp" id="mlp-1" checked> <input type="radio" name="mlp" id="mlp-16"> <div class="seg"> <label for="mlp-1">1 layer</label><label for="mlp-16">16 layers</label> </div> <img src="/2027/assets/img/2027-04-30-distributed-training/communication_ratio_mlp_1.svg" alt="MLP-1 communication ratio"> <img src="/2027/assets/img/2027-04-30-distributed-training/communication_ratio_mlp_16.svg" alt="MLP-16 communication ratio"> <figcaption> <p>Communication ratio for an MLP with 1 and 16 layers on the V100 partition</p> </figcaption> </figure> <figure class="toggle"> <input type="radio" name="rt-mlp" id="rt-mlp-1" checked> <input type="radio" name="rt-mlp" id="rt-mlp-16"> <div class="seg"> <label for="rt-mlp-1">1 layer</label><label for="rt-mlp-16">16 layers</label> </div> <img src="/2027/assets/img/2027-04-30-distributed-training/run_time_mlp_1.svg" alt="MLP-1 run time"> <img src="/2027/assets/img/2027-04-30-distributed-training/run_time_mlp_16.svg" alt="MLP-16 run time"> <figcaption> <p>Run time of 21 training steps for an MLP with 1 and 16 layers on the V100 partition. PowerSGD is discussed under Gradient compression below.</p> </figcaption> </figure> <p>With a single layer, there is nothing to overlap: the only gradient is ready at the very end of the backward pass, so DDP cannot hide any communication. Bucketing does not help either, since the model has a single weight matrix and AR already sends it in one all-reduce. Both methods reach a ratio of 15–17% from 4 nodes on. With 16 layers, on the other hand, DDP brings the communication ratio from 11–13% down to less than 3% at 4 and 8 nodes.</p> <p>The benefit of overlapping therefore depends on the depth of the model: the more layers, the more backward computation is available to hide the communication of the gradients that are already computed. Real deep learning models, with tens to hundreds of layers, are much closer to the 16-layer case than to the single-layer one, which explains why DDP hides most of the communication for the transformers and CNNs above.</p> <p>This also matters when reading the distributed optimisation literature. Linear models such as logistic regression, the main or only benchmark of several communication-efficient methods <d-cite key="localsgd,topk,ef21"></d-cite>, behave like our single-layer MLP: there is nothing to overlap, so communication is as exposed as it can be. Conclusions drawn on such models do not carry over to deep networks, where most of the communication is hidden for free.</p> <p><strong>Effect of <code class="language-plaintext highlighter-rouge">torch.compile</code>.</strong> Compilation fuses operations into faster kernels and is widely used in practice, so we also ran every configuration with <code class="language-plaintext highlighter-rouge">torch.compile</code>. It speeds up computation substantially on H100 with bf16, up to 2.7× for ConvNeXt, but much less on V100 in fp32. A faster computation alone raises the communication ratio, even if communication does not change.</p> <p>At the same time, compilation weakens DDP’s overlap. The communication itself is unaffected: \(T^\text{comm}_\text{Sync-AR}\) is the same with and without compilation. Yet at 8 nodes, the exposed communication time, \(T^\text{comm}_\text{DDP} = T^\text{run}_\text{DDP} - T^\text{run}_\text{NoCom-DDP}\), grows by 50% for GPT-2 small on H100, and by a factor of 2.2 on V100, where compilation barely changes the compute time. The 16-layer MLP, whose compute time compilation does not change at all, shows it most clearly: its exposed communication time grows by a factor of 8, so compilation removes most of the overlap. PyTorch splits compiled models at DDP’s bucket boundaries precisely to preserve the overlap, and we have not established why it falls short here.</p> <p>This is why the figures above are without compilation: the overlap is meant to work with compiled models too, so the extra exposed communication reflects a shortcoming of the current implementation rather than the cost of communication itself. Compilation remains a net gain on H100 and for ConvNeXt, but on V100, compiled DDP ends up slower than uncompiled DDP at 8 nodes for GPT-2 small and the 16-layer MLP. With a compiled model, it is worth checking that the overlap still works.</p> <p><strong>Gradient compression.</strong> The communication ratio bounds what any communication-reduction method can save. To see how much of it a real method recovers, we ran PowerSGD <d-cite key="powersgd"></d-cite> through PyTorch’s built-in DDP communication hook, as in the code at the top of this post. We use rank 1, the most aggressive compression, with the default error feedback and warm start. PowerSGD replaces each gradient matrix by a rank-1 approximation, so it sends only a tiny fraction of the gradient. In exchange, it adds two matrix products and an orthogonalisation per layer at every step. The table below gives its run time relative to DDP; positive values mean that PowerSGD is slower.</p> <table> <thead> <tr> <th>GPU</th> <th>Model</th> <th>1 node</th> <th>2 nodes</th> <th>4 nodes</th> <th>8 nodes</th> </tr> </thead> <tbody> <tr> <td>H100</td> <td>GPT-2 small</td> <td>+3.1%</td> <td>+2.2%</td> <td>+3.7%</td> <td>+3.5%</td> </tr> <tr> <td>H100</td> <td>GPT-2 medium</td> <td>+3.8%</td> <td>+2.5%</td> <td>+2.3%</td> <td>+3.7%</td> </tr> <tr> <td>H100</td> <td>ConvNeXt V2</td> <td>+5.6%</td> <td>+5.8%</td> <td>+5.8%</td> <td>+4.3%</td> </tr> <tr> <td>V100</td> <td>GPT-2 small</td> <td>+1.2%</td> <td>+2.4%</td> <td>+0.9%</td> <td>+0.5%</td> </tr> <tr> <td>V100</td> <td>ConvNeXt V2</td> <td>+6.5%</td> <td>+6.6%</td> <td>+5.1%</td> <td>+5.9%</td> </tr> <tr> <td>V100</td> <td>MLP, 1 layer</td> <td>+2.2%</td> <td>-3.5%</td> <td>-11.9%</td> <td>-11.9%</td> </tr> <tr> <td>V100</td> <td>MLP, 16 layers</td> <td>+0.6%</td> <td>+1.0%</td> <td>-0.2%</td> <td>+0.1%</td> </tr> </tbody> </table> <p>PowerSGD only pays off for the single-layer MLP, where DDP has nothing to overlap and the whole communication is exposed. On every other model, DDP already hides most of the communication, and compressing the gradients costs more than the little that is left to save: PowerSGD is at best on par with DDP, and usually slower. Apart from the 16-layer MLP, which we ran with all methods in the same session, PowerSGD was measured in a separate run, on other nodes of the partition, so differences of a few percent are within the run-to-run variation. These are run times only: rank-1 compression also changes the optimisation and may need more steps to reach the same loss, which can only widen the gap.</p> <h2 id="conclusion">Conclusion</h2> <p>The distributed training landscape can feel overwhelming: a large menu of methods, each with its own claims about communication efficiency, and little practical guidance on when any of them are worth the trouble. This post offers one concrete data point to navigate that landscape.</p> <p>Across transformers, convolutional networks, and deep MLPs, on both V100 and H100 hardware and up to 32 GPUs, we find that communication accounts for only a small fraction of total training time when using standard synchronous data parallelism with DDP: at most about 6.5% on V100 with Omni-Path, and at most about 5.5% on H100 with InfiniBand. The exception is the single-layer MLP, where nothing can be overlapped and communication reaches about 15%, but real models are deep enough to avoid this case. Gradient compression or local SGD can then save at most these few percent, while they can slow convergence. In our measurements, PowerSGD did not even save these: it was slower than DDP on GPT-2 small and medium and on ConvNeXt, on both partitions, and only paid off for the single-layer MLP.</p> <p>Communication overlap, by contrast, is essentially free: PyTorch’s DDP implements it out of the box, and our experiments show that it hides a large part of the communication cost for models with many layers.</p> <p>These conclusions hold for well-connected clusters. Communication-efficient methods remain relevant where bandwidth is scarce, such as clusters connected by commodity Ethernet, training across data centres <d-cite key="diloco"></d-cite>, or federated learning. The picture also changes for models with billions of parameters, whose weights and optimiser state no longer fit on a single GPU. Tensor parallelism <d-cite key="megatronlm"></d-cite> and pipeline parallelism <d-cite key="gpipe"></d-cite> then become necessary, and sharded data parallelism such as ZeRO <d-cite key="zero"></d-cite> trades memory for up to 50% more communication, so the communication overhead becomes more significant. But for models that fit on one GPU, trained on a well-connected cluster with up to a few dozen GPUs, the right answer is simpler than the literature might suggest: use synchronous data parallelism with DDP, and spend the saved engineering effort elsewhere.</p> <p>More broadly, this is the classic advice to profile before optimising. As Knuth put it, “premature optimization is the root of all evil” <d-cite key="knuth"></d-cite>. Before adopting a communication-efficient method, measure how much of your training time is actually spent communicating. On a well-connected cluster, it is likely less than you think.</p> </d-article> <d-appendix> <d-footnote-list></d-footnote-list> <d-citation-list></d-citation-list> </d-appendix> <d-bibliography src="/2027/assets/bibliography/2027-04-30-distributed-training.bib"></d-bibliography> <d-article> <h2 class="text-3xl font-semibold mb-4 mt-12">Enjoy Reading This Article?</h2> <p class="mb-2">Here are some more articles you might like to read next:</p> <ul class="list-disc pl-7 my-3 space-y-2 marker:text-[var(--global-theme-color)]"> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/why-short-helps-long/">Why do short windows help at long contexts? A mechanistic perspective</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/who-watches-the-watcher/">Who Watches the Watcher? Lessons Learned from Evaluating Agent Monitors and Auditors</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/when-b-is-correct/">When B Is Correct</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/what-kronecker-preconditioners-cannot-see/">What Kronecker Preconditioners Cannot See</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/what-did-the-alignment-learn/">Wrong Clips, Right Categories: What Cross-Modal Alignment Actually Learns</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/uncertainty-schur-convexity/">The Fundamental Role of Schur-Convexity in Uncertainty Estimation</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/two-roads-to-no/">Two Roads to No: Refusal Neuron vs Refusal Direction</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/two-fragments-or-silence/">Two Fragments, or Silence</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/toward-observability-in-physical-ai/">Toward Observability in Physical AI: Offline Diagnostics for Imitation-Learning Policies in Robotics</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/slide-then-match/">Slide, then Match: Backpropagation by Hand Without Chasing Indices</a> </li> </ul> <br> <br> </d-article> </div> <footer class="sticky-bottom mt-5" role="contentinfo"> <div class="container"> © Copyright 2026 ICLR Blog. Powered by <a href="https://jekyllrb.com/" target="_blank" rel="external nofollow noopener">Jekyll</a> with <a href="https://github.com/alshedivat/al-folio" rel="external nofollow noopener" target="_blank">al-folio</a> theme. Hosted by <a href="https://pages.github.com/" target="_blank" rel="external nofollow noopener">GitHub Pages</a>. Photos from <a href="https://unsplash.com" target="_blank" rel="external nofollow noopener">Unsplash</a>. </div> </footer> <script>
+</span><span class="n">opt</span><span class="p">.</span><span class="nf">step</span><span class="p">()</span></code></pre></figure> <figcaption> <p>The gradient synchronisation step in the four variants of the training loop.</p> </figcaption> </figure> <p><strong>From run times to communication ratios.</strong> We define the communication ratio of a method as the share of its run time spent on communication that is not hidden behind computation. For DDP, it is whatever DDP’s run time adds on top of the same training step without communication, NoCom-DDP:</p> \[R_\text{DDP} = \frac{T^\text{run}_\text{DDP} - T^\text{run}_\text{NoCom-DDP}}{T^\text{run}_\text{DDP}}.\] <p>This counts the communication that DDP fails to hide behind the backward pass. Since both runs include DDP’s own bookkeeping, it is not counted as communication. When noise makes DDP run slightly faster than NoCom-DDP, \(R_\text{DDP}\) comes out slightly negative, and we clip it to zero.</p> <p>AR performs all the work of a training step, computation and communication, without overlapping them. Assuming its all-reduces take as long as those timed in Sync-AR, its communication ratio is simply the measured communication time over its run time:</p> \[R_\text{AR} = \frac{T^\text{comm}_\text{Sync-AR}}{T^\text{run}_\text{AR}}.\] <p>We use Sync-AR only for its communication time, because the synchronisation itself is costly. For ConvNeXt V2, Sync-AR is about 3% slower than AR even on a single node, as the GPUs sit idle at each barrier. This idle time is not counted in \(T^\text{comm}_\text{Sync-AR}\), but it inflates Sync-AR’s run time.</p> <p>All run times are measured over 21 training steps, after one warm-up step, and each configuration is repeated 3 times. The repetitions agree closely, so the figures show their median. To make this benchmark more reproducible, we will make the code for these experiments available. We use the Benchopt framework <d-cite key="benchopt"></d-cite> to run the benchmarks and log the results, which allows for easy reproduction of the results.</p> <h3 id="results">Results</h3> <p><strong>Transformer Models.</strong> We benchmark the communication time on GPT-2 small and GPT-2 medium, with a fixed sequence length of 1024 tokens. We use the GPT-2 model definition from the PyTorch reference implementation of llm.c <d-cite key="llmc"></d-cite>, itself derived from nanoGPT <d-cite key="nanogpt"></d-cite>. We remove the bias terms from the linear layers and the LayerNorms of the transformer blocks. It is trained on the FineWeb <d-cite key="fineweb"></d-cite> tokens prepared for modded-nanogpt <d-cite key="modded-nanogpt"></d-cite>. On the V100 partition, we train GPT-2 small with a batch size of 8 per GPU, the largest that fits in 16 GB in fp32. We only run GPT-2 medium on the H100 partition: on the V100s, a batch of 4 sequences per GPU already runs out of memory with DDP. On the H100 partition, both models use a batch size of 32 per GPU, while memory would allow up to 64 sequences for GPT-2 small and 40 for GPT-2 medium. Smaller batches make each step cheaper to compute, which pushes the communication ratio up: on H100, our measurements are, if anything, pessimistic.</p> <figure class="toggle"> <input type="radio" name="nanogpt" id="nanogpt-h100" checked> <input type="radio" name="nanogpt" id="nanogpt-medium-h100"> <input type="radio" name="nanogpt" id="nanogpt-v100"> <div class="seg"> <label for="nanogpt-h100">GPT-2 small, H100</label><label for="nanogpt-medium-h100">GPT-2 medium, H100</label><label for="nanogpt-v100">GPT-2 small, V100</label> </div> <img src="/2027/assets/img/2027-04-30-distributed-training/communication_ratio_nanogpt_h100.svg" alt="GPT-2 small communication ratio on H100"> <img src="/2027/assets/img/2027-04-30-distributed-training/communication_ratio_nanogpt_medium_h100.svg" alt="GPT-2 medium communication ratio on H100"> <img src="/2027/assets/img/2027-04-30-distributed-training/communication_ratio_nanogpt_v100.svg" alt="GPT-2 small communication ratio on V100"> <figcaption> <p>Communication ratio for GPT-2 small and medium</p> </figcaption> </figure> <figure class="toggle"> <input type="radio" name="rt-nanogpt" id="rt-nanogpt-h100" checked> <input type="radio" name="rt-nanogpt" id="rt-nanogpt-medium-h100"> <input type="radio" name="rt-nanogpt" id="rt-nanogpt-v100"> <div class="seg"> <label for="rt-nanogpt-h100">GPT-2 small, H100</label><label for="rt-nanogpt-medium-h100">GPT-2 medium, H100</label><label for="rt-nanogpt-v100">GPT-2 small, V100</label> </div> <img src="/2027/assets/img/2027-04-30-distributed-training/run_time_nanogpt_h100.svg" alt="GPT-2 small run time on H100"> <img src="/2027/assets/img/2027-04-30-distributed-training/run_time_nanogpt_medium_h100.svg" alt="GPT-2 medium run time on H100"> <img src="/2027/assets/img/2027-04-30-distributed-training/run_time_nanogpt_v100.svg" alt="GPT-2 small run time on V100"> <figcaption> <p>Run time of 21 training steps for GPT-2 small and medium. PowerSGD is discussed under Gradient compression below.</p> </figcaption> </figure> <p>DDP keeps the communication ratio of GPT-2 small at or below 5% on the H100 partition and 6.4% on the V100 partition, at all scales. Without overlap (AR), the ratio grows with the number of nodes, up to 14% on H100 and 18% on V100 at 8 nodes: DDP hides about two thirds of the communication. GPT-2 medium behaves almost exactly like GPT-2 small: its gradients are about three times larger, but its communication time only doubles, as does the computation of each step, so the ratios stay at 14% for AR and 5.5% for DDP at 8 nodes.</p> <p><strong>Convolutional Neural Networks.</strong> We benchmark ConvNeXt V2 Tiny <d-cite key="convnextv2"></d-cite> on random images of size 224×224, generated directly on the GPU, with a batch size of 64 per GPU on the V100 partition and 128 per GPU on the H100 partition. Since we only measure time, the content of the data does not matter, and random data removes any dataloading cost from the measurements.</p> <figure class="toggle"> <input type="radio" name="convnext" id="convnext-h100" checked> <input type="radio" name="convnext" id="convnext-v100"> <div class="seg"> <label for="convnext-h100">H100</label><label for="convnext-v100">V100</label> </div> <img src="/2027/assets/img/2027-04-30-distributed-training/communication_ratio_conv_h100.svg" alt="ConvNeXt V2 communication ratio on H100"> <img src="/2027/assets/img/2027-04-30-distributed-training/communication_ratio_conv_v100.svg" alt="ConvNeXt V2 communication ratio on V100"> <figcaption> <p>Communication ratio for ConvNeXt V2 on the H100 and V100 partitions</p> </figcaption> </figure> <figure class="toggle"> <input type="radio" name="rt-convnext" id="rt-convnext-h100" checked> <input type="radio" name="rt-convnext" id="rt-convnext-v100"> <div class="seg"> <label for="rt-convnext-h100">H100</label><label for="rt-convnext-v100">V100</label> </div> <img src="/2027/assets/img/2027-04-30-distributed-training/run_time_conv_h100.svg" alt="ConvNeXt V2 run time on H100"> <img src="/2027/assets/img/2027-04-30-distributed-training/run_time_conv_v100.svg" alt="ConvNeXt V2 run time on V100"> <figcaption> <p>Run time of 21 training steps for ConvNeXt V2 on the H100 and V100 partitions. PowerSGD is discussed under Gradient compression below.</p> </figcaption> </figure> <p>Without overlap (AR), the communication ratio grows steadily with the number of nodes, reaching 11% on H100 and 14% on V100 at 8 nodes. DDP hides almost all of it: its ratio stays at or below 2% on H100 and 3% on V100.</p> <p><strong>MLP.</strong> To see how the benefit of overlapping depends on the depth of the model, we benchmark two MLPs of width 4000 (bias-free linear layers with ReLU activations, trained with a squared loss on random data): one with a single layer, and one with 16 layers. The batch size is set to 12k per GPU, and the models are trained on the V100 partition.</p> <p>MLPs are not representative of the models used in practice, but they make the role of depth easy to isolate: in a deep MLP, the backward pass of each layer can be computed while the gradients of the layers after it are communicated. Note that the communication ratio also depends directly on the batch size: larger batches mean more computation per all-reduce, and therefore a lower ratio.</p> <figure class="toggle"> <input type="radio" name="mlp" id="mlp-1" checked> <input type="radio" name="mlp" id="mlp-16"> <div class="seg"> <label for="mlp-1">1 layer</label><label for="mlp-16">16 layers</label> </div> <img src="/2027/assets/img/2027-04-30-distributed-training/communication_ratio_mlp_1.svg" alt="MLP-1 communication ratio"> <img src="/2027/assets/img/2027-04-30-distributed-training/communication_ratio_mlp_16.svg" alt="MLP-16 communication ratio"> <figcaption> <p>Communication ratio for an MLP with 1 and 16 layers on the V100 partition</p> </figcaption> </figure> <figure class="toggle"> <input type="radio" name="rt-mlp" id="rt-mlp-1" checked> <input type="radio" name="rt-mlp" id="rt-mlp-16"> <div class="seg"> <label for="rt-mlp-1">1 layer</label><label for="rt-mlp-16">16 layers</label> </div> <img src="/2027/assets/img/2027-04-30-distributed-training/run_time_mlp_1.svg" alt="MLP-1 run time"> <img src="/2027/assets/img/2027-04-30-distributed-training/run_time_mlp_16.svg" alt="MLP-16 run time"> <figcaption> <p>Run time of 21 training steps for an MLP with 1 and 16 layers on the V100 partition. PowerSGD is discussed under Gradient compression below.</p> </figcaption> </figure> <p>With a single layer, there is nothing to overlap: the only gradient is ready at the very end of the backward pass, so DDP cannot hide any communication. Bucketing does not help either, since the model has a single weight matrix and AR already sends it in one all-reduce. Both methods reach a ratio of 15–17% from 4 nodes on. With 16 layers, on the other hand, DDP brings the communication ratio from 11–13% down to less than 3% at 4 and 8 nodes.</p> <p>The benefit of overlapping therefore depends on the depth of the model: the more layers, the more backward computation is available to hide the communication of the gradients that are already computed. Real deep learning models, with tens to hundreds of layers, are much closer to the 16-layer case than to the single-layer one, which explains why DDP hides most of the communication for the transformers and CNNs above.</p> <p>This also matters when reading the distributed optimisation literature. Linear models such as logistic regression, the main or only benchmark of several communication-efficient methods <d-cite key="localsgd,topk,ef21"></d-cite>, behave like our single-layer MLP: there is nothing to overlap, so communication is as exposed as it can be. Conclusions drawn on such models do not carry over to deep networks, where most of the communication is hidden for free.</p> <p><strong>Effect of <code class="language-plaintext highlighter-rouge">torch.compile</code>.</strong> Compilation fuses operations into faster kernels and is widely used in practice, so we also ran every configuration with <code class="language-plaintext highlighter-rouge">torch.compile</code>. It speeds up computation substantially on H100 with bf16, up to 2.7× for ConvNeXt, but much less on V100 in fp32. A faster computation alone raises the communication ratio, even if communication does not change.</p> <p>At the same time, compilation weakens DDP’s overlap. The communication itself is unaffected: \(T^\text{comm}_\text{Sync-AR}\) is the same with and without compilation. Yet at 8 nodes, the exposed communication time, \(T^\text{comm}_\text{DDP} = T^\text{run}_\text{DDP} - T^\text{run}_\text{NoCom-DDP}\), grows by 50% for GPT-2 small on H100, and by a factor of 2.2 on V100, where compilation barely changes the compute time. The 16-layer MLP, whose compute time compilation does not change at all, shows it most clearly: its exposed communication time grows by a factor of 8, so compilation removes most of the overlap. PyTorch splits compiled models at DDP’s bucket boundaries precisely to preserve the overlap, and we have not established why it falls short here.</p> <p>This is why the figures above are without compilation: the overlap is meant to work with compiled models too, so the extra exposed communication reflects a shortcoming of the current implementation rather than the cost of communication itself. Compilation remains a net gain on H100 and for ConvNeXt, but on V100, compiled DDP ends up slower than uncompiled DDP at 8 nodes for GPT-2 small and the 16-layer MLP. With a compiled model, it is worth checking that the overlap still works.</p> <p><strong>Gradient compression.</strong> The communication ratio bounds what any communication-reduction method can save. To see how much of it a real method recovers, we ran PowerSGD <d-cite key="powersgd"></d-cite> through PyTorch’s built-in DDP communication hook, as in the code at the top of this post. We use rank 1, the most aggressive compression, with the default error feedback and warm start. PowerSGD replaces each gradient matrix by a rank-1 approximation, so it sends only a tiny fraction of the gradient. In exchange, it adds two matrix products and an orthogonalisation per layer at every step. The table below gives its run time relative to DDP; positive values mean that PowerSGD is slower.</p> <table> <thead> <tr> <th>GPU</th> <th>Model</th> <th>1 node</th> <th>2 nodes</th> <th>4 nodes</th> <th>8 nodes</th> </tr> </thead> <tbody> <tr> <td>H100</td> <td>GPT-2 small</td> <td>+3.1%</td> <td>+2.2%</td> <td>+3.7%</td> <td>+3.5%</td> </tr> <tr> <td>H100</td> <td>GPT-2 medium</td> <td>+3.8%</td> <td>+2.5%</td> <td>+2.3%</td> <td>+3.7%</td> </tr> <tr> <td>H100</td> <td>ConvNeXt V2</td> <td>+5.6%</td> <td>+5.8%</td> <td>+5.8%</td> <td>+4.3%</td> </tr> <tr> <td>V100</td> <td>GPT-2 small</td> <td>+1.2%</td> <td>+2.4%</td> <td>+0.9%</td> <td>+0.5%</td> </tr> <tr> <td>V100</td> <td>ConvNeXt V2</td> <td>+6.5%</td> <td>+6.6%</td> <td>+5.1%</td> <td>+5.9%</td> </tr> <tr> <td>V100</td> <td>MLP, 1 layer</td> <td>+2.2%</td> <td>-3.5%</td> <td>-11.9%</td> <td>-11.9%</td> </tr> <tr> <td>V100</td> <td>MLP, 16 layers</td> <td>+0.6%</td> <td>+1.0%</td> <td>-0.2%</td> <td>+0.1%</td> </tr> </tbody> </table> <p>PowerSGD only pays off for the single-layer MLP, where DDP has nothing to overlap and the whole communication is exposed. On every other model, DDP already hides most of the communication, and compressing the gradients costs more than the little that is left to save: PowerSGD is at best on par with DDP, and usually slower. Apart from the 16-layer MLP, which we ran with all methods in the same session, PowerSGD was measured in a separate run, on other nodes of the partition, so differences of a few percent are within the run-to-run variation. These are run times only: rank-1 compression also changes the optimisation and may need more steps to reach the same loss, which can only widen the gap.</p> <h2 id="conclusion">Conclusion</h2> <p>The distributed training landscape can feel overwhelming: a large menu of methods, each with its own claims about communication efficiency, and little practical guidance on when any of them are worth the trouble. This post offers one concrete data point to navigate that landscape.</p> <p>Across transformers, convolutional networks, and deep MLPs, on both V100 and H100 hardware and up to 32 GPUs, we find that communication accounts for only a small fraction of total training time when using standard synchronous data parallelism with DDP: at most about 6.5% on V100 with Omni-Path, and at most about 5.5% on H100 with InfiniBand. The exception is the single-layer MLP, where nothing can be overlapped and communication reaches about 15%, but real models are deep enough to avoid this case. Gradient compression or local SGD can then save at most these few percent, while they can slow convergence. In our measurements, PowerSGD did not even save these: it was slower than DDP on GPT-2 small and medium and on ConvNeXt, on both partitions, and only paid off for the single-layer MLP.</p> <p>Communication overlap, by contrast, is essentially free: PyTorch’s DDP implements it out of the box, and our experiments show that it hides a large part of the communication cost for models with many layers.</p> <p>These conclusions hold for well-connected clusters. Communication-efficient methods remain relevant where bandwidth is scarce, such as clusters connected by commodity Ethernet, training across data centres <d-cite key="diloco"></d-cite>, or federated learning. The picture also changes for models with billions of parameters, whose weights and optimiser state no longer fit on a single GPU. Tensor parallelism <d-cite key="megatronlm"></d-cite> and pipeline parallelism <d-cite key="gpipe"></d-cite> then become necessary, and sharded data parallelism such as ZeRO <d-cite key="zero"></d-cite> trades memory for up to 50% more communication, so the communication overhead becomes more significant. But for models that fit on one GPU, trained on a well-connected cluster with up to a few dozen GPUs, the right answer is simpler than the literature might suggest: use synchronous data parallelism with DDP, and spend the saved engineering effort elsewhere.</p> <p>More broadly, this is the classic advice to profile before optimising. As Knuth put it, “premature optimization is the root of all evil” <d-cite key="knuth"></d-cite>. Before adopting a communication-efficient method, measure how much of your training time is actually spent communicating. On a well-connected cluster, it is likely less than you think.</p> </d-article> <d-appendix> <d-footnote-list></d-footnote-list> <d-citation-list></d-citation-list> </d-appendix> <d-bibliography src="/2027/assets/bibliography/2027-04-30-distributed-training.bib"></d-bibliography> <d-article> <h2 class="text-3xl font-semibold mb-4 mt-12">Enjoy Reading This Article?</h2> <p class="mb-2">Here are some more articles you might like to read next:</p> <ul class="list-disc pl-7 my-3 space-y-2 marker:text-[var(--global-theme-color)]"> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/why-short-helps-long/">Why do short windows help at long contexts? A mechanistic perspective</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/who-watches-the-watcher/">Who Watches the Watcher? Lessons Learned from Evaluating Agent Monitors and Auditors</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/when-fewer-messages-leak-more/">When Fewer Messages Leak More: Pitfalls of Per-Message Scoring in Multi-Agent Systems</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/when-b-is-correct/">When B Is Correct</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/when-an-llm-hesitates/">When an LLM Hesitates, Should You Intervene?</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/what-kronecker-preconditioners-cannot-see/">What Kronecker Preconditioners Cannot See</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/what-grpo-dapo-gspo-change/">What GRPO, Dr. GRPO, DAPO, and GSPO Actually Change</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/what-did-the-alignment-learn/">Wrong Clips, Right Categories: What Cross-Modal Alignment Actually Learns</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/vector-hessian-vector-products/">How to compute vector-Hessian-vector products?</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/uncertainty-schur-convexity/">The Fundamental Role of Schur-Convexity in Uncertainty Estimation</a> </li> </ul> <br> <br> </d-article> </div> <footer class="sticky-bottom mt-5" role="contentinfo"> <div class="container"> © Copyright 2026 ICLR Blog. Powered by <a href="https://jekyllrb.com/" target="_blank" rel="external nofollow noopener">Jekyll</a> with <a href="https://github.com/alshedivat/al-folio" rel="external nofollow noopener" target="_blank">al-folio</a> theme. Hosted by <a href="https://pages.github.com/" target="_blank" rel="external nofollow noopener">GitHub Pages</a>. Photos from <a href="https://unsplash.com" target="_blank" rel="external nofollow noopener">Unsplash</a>. </div> </footer> <script>
   window.alFolio = {
     compatBootstrap: false
   };
@@ -222,6 +222,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/who-watches-the-watcher/";
           
         },
+      },{id: "post-when-fewer-messages-leak-more-pitfalls-of-per-message-scoring-in-multi-agent-systems",
+        
+          title: "When Fewer Messages Leak More: Pitfalls of Per-Message Scoring in Multi-Agent Systems",
+        
+        description: "Multi-agent communication pruning and privacy auditing often rely on per-message scalar scores or post-hoc trace deletion. Through three exact finite counterexamples and a 12-scenario real LLM multi-agent pilot, we show why identical per-message scores can correspond to disjoint safe message sets, why removing a message before execution can increase both secret leakage and token cost, and why protocol-level joint intervention is necessary.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/when-fewer-messages-leak-more/";
+          
+        },
       },{id: "post-when-b-is-correct",
         
           title: "When B Is Correct",
@@ -231,6 +242,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/when-b-is-correct/";
+          
+        },
+      },{id: "post-when-an-llm-hesitates-should-you-intervene",
+        
+          title: "When an LLM Hesitates, Should You Intervene?",
+        
+        description: "Average next-token uncertainty (entropy) helps rank finished answers for review, but should we edit a step when its entropy and the change in next-token probabilities since the previous step add up to a high score? In 1,171 replays limited to the length of each original continuation, the wording changed nearly half the time after one edit and fewer answers earned credit overall. Before acting on a flag, compare what the model writes from the same words with and without the edit, under the same token limit and scorer.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/when-an-llm-hesitates/";
           
         },
       },{id: "post-what-kronecker-preconditioners-cannot-see",
@@ -244,6 +266,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/what-kronecker-preconditioners-cannot-see/";
           
         },
+      },{id: "post-what-grpo-dr-grpo-dapo-and-gspo-actually-change",
+        
+          title: "What GRPO, Dr. GRPO, DAPO, and GSPO Actually Change",
+        
+        description: "Recent papers on reasoning post-training introduce many named RL objectives, but they all share one clipped surrogate. We write GRPO, Dr. GRPO, DAPO, and GSPO as changes to a small set of cells in that surrogate. Doing this shows that some pairs that look like the same fix are actually different equations.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/what-grpo-dapo-gspo-change/";
+          
+        },
       },{id: "post-wrong-clips-right-categories-what-cross-modal-alignment-actually-learns",
         
           title: "Wrong Clips, Right Categories: What Cross-Modal Alignment Actually Learns",
@@ -255,11 +288,22 @@ ninja.data = [{
             window.location.href = "/2027/blog/what-did-the-alignment-learn/";
           
         },
+      },{id: "post-how-to-compute-vector-hessian-vector-products",
+        
+          title: "How to compute vector-Hessian-vector products?",
+        
+        description: "A previous blog post in this series showed that machine learning libraries can multiply the Hessian onto a vector at 2–4 times the run time of a gradient, using 2–3 times the memory. This may still be impractical for large language models (LLMs), whose gradients operate close to a GPU's available memory, so we ask whether we can access the Hessian with less memory than a gradient if we settle for its quadratic form, a vector-Hessian-vector product (VHVP). We explain how to compute such VHVPs using classical automatic differentiation (AD) techniques and find that, once compiled, they cost less than a Hessian-vector product (HVP) in time, and less than a gradient in memory, allowing us to efficiently work with the Hessian at language model scale.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/vector-hessian-vector-products/";
+          
+        },
       },{id: "post-the-fundamental-role-of-schur-convexity-in-uncertainty-estimation",
         
           title: "The Fundamental Role of Schur-Convexity in Uncertainty Estimation",
         
-        description: "A short two-sentence abstract belongs here. It should summarize the post in plain text, without mathematics or hyperlinks, to mirror the website description field.",
+        description: "We discuss how Schur convexity is a fundamental property of many confidences scores used for selective prediction in deep learning. We provide an intuitive introduction centred around the idea that confidence should decrease after a “Robin Hood” transfer that increases equality between softmax probabilities. We then discuss the quiet prevalence of Schur convex confidence scores in the literature, as well as the limits of how it characterises confidence score behaviour.",
         section: "Posts",
         handler: () => {
           
@@ -299,6 +343,28 @@ ninja.data = [{
             window.location.href = "/2027/blog/toward-observability-in-physical-ai/";
           
         },
+      },{id: "post-teaching-qwen-why",
+        
+          title: "Teaching Qwen Why",
+        
+        description: "We reproduce and open-source the synthetic document finetuning (SDF) and difficult advice midtraining alignment techniques from Anthropic's Teaching Claude Why on the Qwen 2.5 32B and 72B models, and find that they reduce agentic misalignment on out-of-distribution evaluations. Among the data generation choices we study, the teacher model that writes the training data matters the most. Stories about a generic AI also reduce misalignment more than stories about a named AI assistant, which suggests that stories shape the model's expectations of AIs in general rather than of a particular persona.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/teaching-qwen-why/";
+          
+        },
+      },{id: "post-does-spatial-consistency-live-in-pixels-3d-or-code",
+        
+          title: "Does Spatial Consistency Live in Pixels, 3D, or Code?",
+        
+        description: "Comparative analysis of spatial consistency across video world models, geometric RL, 3D spatial memory, Code World Models, DLSS-class G-buffer neural rendering, and deterministic graphics pipelines.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/spatial-consistency-pixels-3d-code/";
+          
+        },
       },{id: "post-slide-then-match-backpropagation-by-hand-without-chasing-indices",
         
           title: "Slide, then Match: Backpropagation by Hand Without Chasing Indices",
@@ -310,15 +376,26 @@ ninja.data = [{
             window.location.href = "/2027/blog/slide-then-match/";
           
         },
-      },{id: "post-how-i-built-a-virtual-fitting-room-to-compare-sizes",
+      },{id: "post-can-a-3d-virtual-try-on-reproduce-the-change-in-t-shirt-hem-position-across-sizes",
         
-          title: "How I Built a Virtual Fitting Room to Compare Sizes",
+          title: "Can a 3D Virtual Try-On Reproduce the Change in T-Shirt Hem Position Across...",
         
-        description: "I carried out a one-person feasibility study using an approximate avatar, measured factory T-shirt samples, and real try-on photos. The study showed visible changes in garment fit across sizes, with differences between the rendered hems and the worn photos.",
+        description: "This one-person feasibility study compared a fixed-pose 3D try-on with worn photographs of measured L and XL T-shirt samples. The front photos left the direction of hem movement unresolved. In the back view, the rendered hem rose from L to XL while the photographed hem fell.",
         section: "Posts",
         handler: () => {
           
             window.location.href = "/2027/blog/size-aware-virtual-fitting/";
+          
+        },
+      },{id: "post-scaling-laws-for-marketing-ai",
+        
+          title: "Scaling Laws for Marketing AI",
+        
+        description: "How does a transformer's loss on next-basket prediction scale with the number of households, model size, compute, and the length of each household's purchase history? We train seven decoder-only transformers across seven data sizes on a year of household grocery purchases spanning 1,460 product categories, and fit scaling laws to the results. Customers turn out to be the scarce resource, data should grow faster than the model, and breadth beats depth.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/scaling-laws-for-marketing-ai/";
           
         },
       },{id: "post-what-a-scaling-curve-leaves-out-inside-a-harness",
@@ -330,6 +407,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/scaling-curve-leaves-out/";
+          
+        },
+      },{id: "post-same-predictions-opposite-treatment-effects",
+        
+          title: "Same Predictions, Opposite Treatment Effects",
+        
+        description: "Two synthetic populations have the same distribution of recorded treatments and outcomes, yet treating everyone helps in one population and harms in the other. Any fixed predictor that uses only treatment assignment has identical population performance across these worlds, although scores on finite test samples fluctuate. An exact one-step model shows where the preferred policy reverses and which assumptions determine its worst-case value.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/same-predictions-opposite-treatment-effects/";
           
         },
       },{id: "post-same-collision-different-prediction-a-lesson-in-jepa-masking",
@@ -365,11 +453,22 @@ ninja.data = [{
             window.location.href = "/2027/blog/rubrics-and-rl/";
           
         },
+      },{id: "post-separating-the-evaluation-of-scientists-from-the-evaluation-of-science",
+        
+          title: "Separating the Evaluation of Scientists From the Evaluation of Science",
+        
+        description: "Current evaluation methods fail to properly differentiate the scientific output from the researcher’s contributions. Doing so is critical in the AI era to incentivize researchers to pursue the core objectives of science: bettering society, improving human understanding, and educating future researchers. We provide three concrete recommendations — testimonials, public engagement, and author interviews — to facilitate better evaluations of the scientists themselves.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/rethinking-scientific-evaluation/";
+          
+        },
       },{id: "post-reproducible-is-not-verified-lessons-from-pyod-39-s-pca-detector",
         
           title: "Reproducible Is Not Verified: Lessons from PyOD's PCA Detector",
         
-        description: "Reproducing a result shows that code behaves the same way twice, not that it implements the method it cites. We illustrate this gap with PyOD's PCA detector. Its documentation references Shyu et al., but the anomaly score depends on the arbitrary sign of the eigenvectors and largely ignores the correlation structure. Because of this sign dependence, even ADBench's published PCA numbers turn out to be reproducible only with a scikit-learn version the benchmark never pinned. Although the deviation has been public since 2019, the detector nonetheless became a widely used baseline. Inspired by how security vulnerabilities are tracked, we sketch correctness advisories that link known deviations to the results they affect.",
+        description: "Reproducibility in scientific practice typically means that published code produces the same numbers when fed the same input, not that it implements the method it cites. We illustrate this gap with PyOD’s PCA detector. Its documentation references Shyu et al., but the anomaly score depends on the arbitrary sign of the eigenvectors and largely ignores the correlation structure. Because of this sign dependence, even ADBench’s published PCA numbers turn out to be reproducible only with a scikit-learn version the benchmark never pinned. Although the deviation has been public since 2019, the detector has nonetheless remained a common baseline, reported under a method it does not implement. Inspired by how security vulnerabilities are tracked, we sketch correctness advisories that link known deviations to the results they affect.",
         section: "Posts",
         handler: () => {
           
@@ -380,7 +479,7 @@ ninja.data = [{
         
           title: "How Many Tasks Make an AI Evaluation Decision Repeatable?",
         
-        description: "An item count chosen for global score dependability need not achieve a specified level of repeat agreement at a pass/fail threshold. We compare the standard projected dependability coefficient Phi with exact finite-pool classification probabilities on matched response matrices from seven historical AI benchmark populations and three fixed synthetic cuts. On SWE-bench Verified, the projected count is 43 items, while 66 items are required for 90% mean agreement.",
+        description: "On SWE-bench Verified, 43 tasks make scores dependable (Φ ≥ 0.90), but with the pass mark at the median score it takes 66 before two random task sets give the same pass/fail verdict 90% of the time on average. Across seven benchmarks, again at the median, the count for 90% agreement runs from about a fifth fewer than the Φ count to almost ten times it, so decide which target you need before choosing how many tasks to run.",
         section: "Posts",
         handler: () => {
           
@@ -396,6 +495,28 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/remembering-everything/";
+          
+        },
+      },{id: "post-what-changes-the-reliability-exponent",
+        
+          title: "What Changes the Reliability Exponent",
+        
+        description: "Under independent step errors, the chance of finishing a task is the per-step reliability raised to the horizon, so a planner that leaves both of those fixed does not appear in the formula. Verification and per-step search change the base instead, and the verifier curve is the same product applied to one accepted step. We derive the search curve and its sample budget here, and use the three curves to read the end-to-end success rates that OSWorld and WebArena report.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/reliability-exponent/";
+          
+        },
+      },{id: "post-the-price-of-patience-what-batch-inference-can-promise-the-grid",
+        
+          title: "The Price of Patience: What Batch Inference Can Promise the Grid",
+        
+        description: "A batch discount rewards buyers for accepting a longer turnaround window, but it does not tell a utility how much demand a data centre can shed, when, or for how long. In a worked example with two jobs and four hours of curtailment, both jobs finish on time with one long interruption, while neither finishes with four short ones if the jobs can’t resume between slots. This distinction matters particularly when downstream tasks depend on those results and the utility needs a reliable commitment at the meter.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/price-of-patience/";
           
         },
       },{id: "post-preserving-the-tail-how-probabilistic-optimization-alignment-and-architectural-balancing-erode-epistemic-exceptions",
@@ -418,6 +539,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/polyglot-dgm/";
+          
+        },
+      },{id: "post-policy-ratio-clipping-in-llm-rlvr-from-ppo-grpo-and-dapo-to-verl",
+        
+          title: "Policy Ratio Clipping in LLM RLVR: From PPO, GRPO, and DAPO to veRL...",
+        
+        description: "This post analyzes four-quadrant importance ratio bounds in LLM RLVR and explains why vanilla PPO leaves negative-advantage outliers unclipped. It traces how Dual-Clip PPO became an always-on default in veRL while remaining opt-in across six other open-source frameworks, and examines three regimes where a fixed c = 3.0 cap breaks down.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/policy-ratio-clipping-rlvr/";
           
         },
       },{id: "post-one-recipe-for-the-geometries-of-flow-matching-from-densities-to-amplitudes",
@@ -453,15 +585,26 @@ ninja.data = [{
             window.location.href = "/2027/blog/mirror-test/";
           
         },
-      },{id: "post-one-kernel-two-transformers-what-a-text-llm-megakernel-teaches-us-about-streaming-tts",
+      },{id: "post-reusing-a-text-llm-megakernel-for-streaming-tts-what-transferred-and-what-broke",
         
-          title: "One Kernel, Two Transformers - What a Text-LLM Megakernel Teaches Us About Streaming...",
+          title: "Reusing a Text-LLM Megakernel for Streaming TTS: What Transferred and What Broke",
         
-        description: "Persistent megakernels have made batch-one LLM decoding fast by removing launch overhead. I take one written for a 0.6B text model and reuse it, almost unchanged, for both transformer stages of a streaming codec-language-model TTS system. The speedups are real. So are two quality problems: the model inserts extra words, and it does not stop on its own.",
+        description: "Persistent megakernels make batch-one LLM decoding fast by removing launch overhead. I took one written for a 0.6B text model and ran both transformer stages of a streaming codec-language-model TTS system through it, with a 20-line kernel diff. The latency numbers mostly landed, but quality did not: every clip gains a spurious syllable, and the model never stops on its own.",
         section: "Posts",
         handler: () => {
           
             window.location.href = "/2027/blog/megakernel-reuse-streaming-tts/";
+          
+        },
+      },{id: "post-when-medicine-stops-being-a-language-problem",
+        
+          title: "When Medicine Stops Being a Language Problem",
+        
+        description: "Frontier language models clear medical board exams above 90% and still stumble on real hospital charts, imaging, and inpatient care. The gap is not just a dataset flaw: it shows how far human-compiled clinical language carries AI, and where hospital reality and biology take over.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/medical-ai-benchmarks/";
           
         },
       },{id: "post-mathematical-intuitions-behind-long-context-attention",
@@ -497,11 +640,22 @@ ninja.data = [{
             window.location.href = "/2027/blog/loopuno/";
           
         },
+      },{id: "post-do-more-loops-mean-better-reasoning",
+        
+          title: "Do More Loops Mean Better Reasoning?",
+        
+        description: "Looped language models add computation by repeatedly applying shared weights to internal representations before predicting each token. We investigate how recurrent depth affects mathematical accuracy, what information becomes accessible inside their recurrent states, and whether additional computation helps models detect or instead propagate errors.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/looped-transformers/";
+          
+        },
       },{id: "post-scaling-small-llms-to-128k-reasoning-with-a-critic",
         
           title: "Scaling Small LLMs to 128K Reasoning with a Critic",
         
-        description: "When training small LLMs with long chain-of-thought (CoT) reinforcement learning, we observe that performance gains are difficult to sustain: training may improve at intermediate stages but degrade later in the run. We trace this instability to two interacting causes: 1) the open-sourced data contains noisy or unverifiable labels and problems whose difficulty is poorly matched to the base model, leading to sparse or misleading reward signals; 2) over extremely long reasoning trajectories, the GRPO-style group-average baseline remains a coarse response-level reference, providing limited information for token-level credit assignment and leaving later-stage training vulnerable to performance degradation.  To address these challenges, we develop a critic-equipped GRPO recipe for long-CoT RL in small LLMs. On the data side, a three-stage pipeline audits and recalibrates the open-source data to the target checkpoint. On the algorithm side, we retain the group structure of GRPO, while introducing a learned value function to provide token-level credit assignment. We make a set of modifications to make this combination work reliably over long trajectories, and develop a diagnostic framework built upon the group structure to audit the critic throughout training.  This blog uses mathematical reasoning as a detailed case study to walk through the training recipe. The same complete recipe has also been applied to MiniCPM5-2B, yielding clear gains across multiple domains, as shown in Figure 1. Resource availability is described below.",
+        description: "A practical recipe for scaling small LLMs to 128K long-CoT RL by pairing a learned critic with GRPO-style grouped rollouts and calibrated training data. We detail the design choices, ablations, and diagnostics that keep critic-based RL improving past the GRPO plateau and transfer the same recipe across domains.",
         section: "Posts",
         handler: () => {
           
@@ -517,6 +671,39 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/learning-local-universes/";
+          
+        },
+      },{id: "post-why-the-laws-of-physics-matter-to-kolmogorov-complexity",
+        
+          title: "Why the Laws of Physics Matter to Kolmogorov Complexity",
+        
+        description: "Kolmogorov complexity measures the information in an object by the length of the shortest program that outputs it, but that length depends on the choice of machine, and the invariance theorem only bounds this dependence up to a constant that can be arbitrarily large. This post argues that machines are physical objects, so the laws of a universe determine which machines are cheap to build, and therefore which reference machines are reasonable. Under different laws of physics, even the class of machines over which Kolmogorov complexity is defined would change, along with some of its most basic properties.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/laws-of-physics-and-kolmogorov-complexity/";
+          
+        },
+      },{id: "post-the-jungle-of-priors-in-tabular-foundation-models",
+        
+          title: "The Jungle of Priors in Tabular Foundation Models",
+        
+        description: "The post is for everyone who wants to make sense of synthetic data generators used to train tabular foundation models. Like us, if you are also struggling to compare and comprehend what goes into these prior generators, we hope that reading this will help you, just like writing it helped us get a sense of the Jungle.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/jungle-of-priors/";
+          
+        },
+      },{id: "post-impact-oriented-evaluation-of-scientific-hypothesis-generation",
+        
+          title: "Impact-Oriented Evaluation of Scientific Hypothesis Generation",
+        
+        description: "Can a judge calibrated on later citations tell which research ideas are worth pursuing before experiments begin? We tested it on proposals reconstructed from published papers and on new proposals from AI systems.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/judging-research-ideas/";
           
         },
       },{id: "post-when-an-llm-gets-it-wrong-what-actually-went-wrong-revisiting-the-imperfective-paradox-in-large-language-models",
@@ -552,6 +739,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/halpern-npe/";
           
         },
+      },{id: "post-h3-video-editing-through-qk-fusion",
+        
+          title: "H3 Video Editing through QK fusion",
+        
+        description: "In this blog I'll cover how elements of a video can be edited through QK fusion. This includes swapping/modifying characters, clothes and items.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/h3-video-editing/";
+          
+        },
       },{id: "post-guidance-is-becoming-a-cheat-code-for-llms-with-loooop",
         
           title: "Guidance is becoming a cheat code for LLMs (with Loooop)",
@@ -572,6 +770,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/glee-competition-lessons/";
+          
+        },
+      },{id: "post-why-genomics-can-39-t-do-lean-style-rlvr-and-needs-multi-fidelity-active-verification-instead",
+        
+          title: "Why Genomics Can't Do Lean-Style RLVR (and Needs Multi-Fidelity Active Verification Instead)",
+        
+        description: "Genomic sequence models achieve high correlations across genes on the human reference genome yet collapse near zero when predicting counterfactual variant effects across real people. We show why reference pretraining and confounded negative controls mask this gap, why wet-lab assays act as biased or noisy reward channels, and how multi-fidelity active verification with overoptimization guardrails can replace brute-force RL rollouts.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/genomics-active-verification/";
           
         },
       },{id: "post-why-are-ai-assisted-ml-papers-so-hard-to-follow",
@@ -605,6 +814,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/ema-in-diffusion-training/";
+          
+        },
+      },{id: "post-from-interpretability-to-explainability-the-overlooked-role-of-training",
+        
+          title: "From Interpretability to Explainability: The Overlooked Role of Training",
+        
+        description: "As deep learning models grow in scale, explainable AI (XAI) has developed various post-hoc and interpret-by-design methods, yet neither family guarantees faithful explanations. We argue that both families can be viewed through three fundamental operations, namely compression of high-dimensional representations into a manageable set of evidence, translation of that evidence into human-understandable semantics, and organization of the evidence into an account of how predictions are made. This view separates interpretability (understanding individual pieces of evidence) from explainability (understanding how that evidence is organized). It also leads to a new taxonomy, the Data-Information-Knowledge-Wisdom (DIKW) pyramid for XAI, whose missing top level is model-level wisdom. Because the organization of evidence emerges through optimization, we demonstrate a paradigm, explainability from training (EFT), which tracks how features evolve during training. It can also lead to actionable explainability, in which explanations are used to guide model improvement.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/eft/";
           
         },
       },{id: "post-the-linear-algebra-of-long-context-what-recurrent-sequence-models-remember-forget-and-overwrite",
@@ -684,6 +904,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/diffusion-toy-design/";
           
         },
+      },{id: "post-dark-intelligence-scaling-beyond-language-modeling",
+        
+          title: "Dark intelligence scaling beyond language modeling",
+        
+        description: "From a new angle, we challenge the notion that intelligence of large language models (LLMs) arises from their language modeling abilities. By a systematic meta-analysis, here we show that capable LLMs are actually not good language models at their scale. Further, we characterize quantitative scaling relationships that explain the variance in downstream task performances which their language modeling behavior alone fails to account for.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/dark-scaling/";
+          
+        },
       },{id: "post-on-curiosity-predictive-inference-and-open-ended-discovery",
         
           title: "On curiosity, predictive inference, and open-ended discovery",
@@ -704,6 +935,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/consequence-persistence/";
+          
+        },
+      },{id: "post-can-a-coding-agent-judge-its-own-patch",
+        
+          title: "Can a Coding Agent Judge Its Own Patch?",
+        
+        description: "I ran a coding agent four times on each task. At least one attempt passed on 54.2% of tasks, but on the 24 tasks where its attempts disagreed, the agent's own pick wasn't reliably better than a random one. Revisiting Huang et al. for code repair, the main lesson is about measurement: a model reviewing patches can score well across a dataset and still not be able to choose between patches for the same issue.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/coding-agent-self-judge/";
           
         },
       },{id: "post-the-calculus-of-inference-time-scaling-unifying-process-verification-group-relative-policy-optimization-grpo-and-search-based-reasoning",
@@ -728,6 +970,28 @@ ninja.data = [{
             window.location.href = "/2027/blog/beyond-surface-alignment/";
           
         },
+      },{id: "post-amplify-the-small-dampen-the-large-a-rethinking-on-adaptive-optimization",
+        
+          title: "Amplify the Small, Dampen the Large: A Rethinking on Adaptive Optimization",
+        
+        description: "In modern machine learning, gradient scales in different coordinates are often uneven, so it is hard for a single learning rate to accommodate differences in gradient scale. This blog will revisit adaptive optimization through the lens of the heuristic of amplifying small gradients and dampening large gradients. From classic adaptive optimizers to memory-efficient designs, we will explore this new lens for understanding adaptive optimizers and the intuition behind potential future designs.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/amplify-the-small-dampen-the-large/";
+          
+        },
+      },{id: "post-from-amortized-solvers-to-world-substrates-feed-forward-3d-models",
+        
+          title: "From Amortized Solvers to World Substrates: Feed-Forward 3D Models",
+        
+        description: "Feed-forward 3D networks have moved from calibrated sparse-view novel-view regressors to multi-view geometry transformers that predict cameras, depth, pointmaps, and Gaussians in a single pass. Sub-second inference alone does not produce a general 3D foundation model: current architectures still struggle with pixel-bound memory growth on long streams, conditional-mean blur under occlusion, and mismatches between rendering primitives, programmatic CAD structure, and simulation-ready meshes. Tracing feed-forward systems across geometry estimation, scene representations, programmatic reconstruction, streaming memory, 4D tracking, and robotic control shows where view-synthesis metrics miss deployment failures and how feed-forward 3D backbones are combining with generative priors.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/amortized-solvers-to-world-substrates/";
+          
+        },
       },{id: "post-aligning-vdms-and-mdms-through-maths-and-code",
         
           title: "Aligning VDMs and MDMs through Maths and Code",
@@ -739,6 +1003,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/aligning-vdm-and-mdm/";
           
         },
+      },{id: "post-ai-science-vs-human-science",
+        
+          title: "AI Science vs. Human Science",
+        
+        description: "I believe that the goal of science is to advance human understanding of the universe. AI can now produce results faster than humans can understand them. Science compounds through understanding, so a science that skips understanding will struggle to progress.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/ai-science-vs-human-science/";
+          
+        },
       },{id: "post-do-ai-generated-reviews-miss-obvious-red-flags",
         
           title: "Do AI-generated reviews miss obvious red flags?",
@@ -748,6 +1023,39 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/ai-reviewers/";
+          
+        },
+      },{id: "post-is-holm-correction-the-new-delve-tracing-ai-influence-on-research-design-in-iclr-submissions",
+        
+          title: "Is Holm Correction the New “Delve”? Tracing AI Influence on Research Design in...",
+        
+        description: "LLMs are now involved in every stage of AI research, often supporting ideation, implementation, writing, and searching for relevant literature. Today, even a fully automated AI scientist seems only months away. But to what extent does LLM assistance shape researchers' choices? We analyzed all papers submitted to ICLR in the last 10 years and extracted the elements that make up each paper's research idea. Inspecting the toolkit AI researchers use to solve technical challenges, we find that seemingly niche statistical methods such as Holm correction spiked this year — a surge comparable to recent breakthroughs like on-policy distillation. Unlike breakthroughs, however, these techniques cannot be traced to a citation that popularized them, suggesting that LLMs have recommended them in the first place.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/ai-influence-on-iclr-submissions/";
+          
+        },
+      },{id: "post-the-age-of-understanding",
+        
+          title: "The Age of Understanding",
+        
+        description: "AI, AI safety and mech interp research have all largely given up on gaining any deep understanding of large language models and converged on optimizing benchmarks and proxy metrics. That has given us models that are more capable than anyone could have dreamed and, for now, mostly safe, but our extremely shallow understanding of them is causing a growing number of problems as they become more capable and more widely deployed. In this blogpost/essay, I argue it's time for AI research as a whole to stop chasing benchmarks and make deep understanding its main goal, which will mean changing our institutions and culture and shedding a deeply ingrained preconception: that neural networks are black boxes we can't understand.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/age-of-understanding/";
+          
+        },
+      },{id: "post-activation-plateaus-are-the-norm-and-sharpen-with-scale",
+        
+          title: "Activation Plateaus Are the Norm, and Sharpen With Scale",
+        
+        description: "We studied activation plateaus systematically rather than through individual examples. To make this possible, we introduced the transition width, a metric that summarises the shape of an interpolation curve in a single number, and used it to sweep across model vocabularies, contexts and model sizes. Empirically, we find that sharp transitions between plateaus are the norm, with broad transitions concentrated among semantically related tokens, and that transitions become sharper with model size.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/activation-plateaus/";
           
         },
       },{id: "post-show-me-the-incentive-and-i-ll-show-you-the-outcome-accuracy-is-not-automation-readiness",
@@ -792,6 +1100,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/a-filesystem-with-history-is-a-world-model/";
+          
+        },
+      },{id: "post-a-defense-of-academic-gatekeeping",
+        
+          title: "A Defense of Academic Gatekeeping",
+        
+        description: "We rely on academic gatekeepers to help us find truth. And so the gatekeepers must innovate. We need mechanisms that check whether someone understands the work that they are submitting, hold people accountable for what they have submitted, and reward gatekeepers (reviewers, ACs, PCs) as much as authors.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/a-defense-of-academic-gatekeeping/";
           
         },
       },{id: "post-a-post-with-marimo-snippets",

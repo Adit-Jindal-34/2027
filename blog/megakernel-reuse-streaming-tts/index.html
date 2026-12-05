@@ -1,4 +1,4 @@
-<!DOCTYPE html> <html> <head> <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"> <meta charset="utf-8"> <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"> <meta http-equiv="X-UA-Compatible" content="IE=edge"> <title> One Kernel, Two Transformers - What a Text-LLM Megakernel Teaches Us About Streaming TTS | ICLR Blogposts 2027 </title> <meta name="author" content="ICLR Blog"> <meta name="description" content="Persistent megakernels have made batch-one LLM decoding fast by removing launch overhead. I take one written for a 0.6B text model and reuse it, almost unchanged, for both transformer stages of a streaming codec-language-model TTS system. The speedups are real. So are two quality problems: the model inserts extra words, and it does not stop on its own."> <meta name="keywords" content="machine-learning, ml, deep-learning, reinforcement-learning, icl# add your own keywords or leave empty"> <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; font-src 'self' data: https:; media-src 'self' https:; frame-src 'self' https:; connect-src 'self' https:;"> <style>
+<!DOCTYPE html> <html> <head> <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"> <meta charset="utf-8"> <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"> <meta http-equiv="X-UA-Compatible" content="IE=edge"> <title> Reusing a Text-LLM Megakernel for Streaming TTS: What Transferred and What Broke | ICLR Blogposts 2027 </title> <meta name="author" content="ICLR Blog"> <meta name="description" content="Persistent megakernels make batch-one LLM decoding fast by removing launch overhead. I took one written for a 0.6B text model and ran both transformer stages of a streaming codec-language-model TTS system through it, with a 20-line kernel diff. The latency numbers mostly landed, but quality did not: every clip gains a spurious syllable, and the model never stops on its own."> <meta name="keywords" content="machine-learning, ml, deep-learning, reinforcement-learning, icl# add your own keywords or leave empty"> <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; font-src 'self' data: https:; media-src 'self' https:; frame-src 'self' https:; connect-src 'self' https:;"> <style>
   :root {
     --max-content-width: 930px;
   }
@@ -9,8 +9,8 @@
   window.alFolioDistill.templateLoader = {"url":"/2027/assets/js/distillpub/template.v2.js","integrity":"sha256-R5CDHO0C98TyAJss32l4ztqDUfAGDTtZ3Zs6qxMuJxo=","remote":false};
 </script> <script src="/2027/assets/js/distillpub/template.v2.js" integrity="sha256-R5CDHO0C98TyAJss32l4ztqDUfAGDTtZ3Zs6qxMuJxo="></script> <script src="/2027/assets/js/distillpub/transforms.v2.js" integrity="sha256-XYVZD1ZSuRCrJBEBl0nIPvWlo/u5tzmtyStFV7a/PTk="></script> </head> <body> <d-front-matter> <script async type="text/json">
       {
-            "title": "One Kernel, Two Transformers - What a Text-LLM Megakernel Teaches Us About Streaming TTS",
-            "description": "Persistent megakernels have made batch-one LLM decoding fast by removing launch overhead. I take one written for a 0.6B text model and reuse it, almost unchanged, for both transformer stages of a streaming codec-language-model TTS system. The speedups are real. So are two quality problems: the model inserts extra words, and it does not stop on its own.",
+            "title": "Reusing a Text-LLM Megakernel for Streaming TTS: What Transferred and What Broke",
+            "description": "Persistent megakernels make batch-one LLM decoding fast by removing launch overhead. I took one written for a 0.6B text model and ran both transformer stages of a streaming codec-language-model TTS system through it, with a 20-line kernel diff. The latency numbers mostly landed, but quality did not: every clip gains a spurious syllable, and the model never stops on its own.",
             "published": "April 30, 2027",
             "authors": [
               
@@ -41,10 +41,10 @@
               ]
             }
           }
-    </script> </d-front-matter> <header> <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top" role="navigation"> <div class="container"> <a class="navbar-brand title font-weight-lighter" href="/2027/"> ICLR Blogposts 2027 </a> <button class="navbar-toggler collapsed navbar-toggler-main" type="button" data-nav-toggle="navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation"> <span class="sr-only">Toggle navigation</span> <span class="icon-bar top-bar"></span> <span class="icon-bar middle-bar"></span> <span class="icon-bar bottom-bar"></span> </button> <div class="collapse navbar-collapse navbar-collapse-main" id="navbarNav"> <ul class="navbar-nav navbar-menu-list flex-nowrap"> <li class="nav-item "> <a class="nav-link" href="/2027/about/">about </a> </li> <li class="nav-item "> <a class="nav-link" href="/2027/call/">call for blogposts </a> </li> <li class="nav-item "> <a class="nav-link" href="/2027/submitting/">submitting </a> </li> <li class="nav-item "> <a class="nav-link" href="/2027/reviewing/">reviewing </a> </li> <li class="nav-item dropdown "> <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-nav-dropdown-toggle="true" aria-haspopup="true" aria-expanded="false">past iterations </a> <div class="dropdown-menu dropdown-menu-right" aria-labelledby="navbarDropdown"> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2027/"><strong>2027</strong></a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2026/">2026</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2025/">2025</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2024/">2024</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2023/">2023</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blog-track.github.io/home/" rel="external nofollow noopener" target="_blank">2022</a> </div> </li> <li class="nav-item"> <button id="search-toggle" type="button" title="Search" aria-label="Open search"> <span class="nav-link">ctrl k <i class="fa-solid fa-magnifying-glass"></i></span> </button> </li> <li class="toggle-container"> <button id="light-toggle" type="button" title="Change theme" aria-label="Change color theme"> <i class="fa-half-sun-moon" id="light-toggle-system"></i> <i class="fa-solid fa-moon" id="light-toggle-dark"></i> <i class="fa-solid fa-sun" id="light-toggle-light"></i> </button> </li> </ul> </div> </div> </nav> <progress id="progress" value="0"> <div class="progress-container"> <span class="progress-bar"></span> </div> </progress> </header> <div class="post distill"> <d-title> <h1>One Kernel, Two Transformers - What a Text-LLM Megakernel Teaches Us About Streaming TTS</h1> <p>Persistent megakernels have made batch-one LLM decoding fast by removing launch overhead. I take one written for a 0.6B text model and reuse it, almost unchanged, for both transformer stages of a streaming codec-language-model TTS system. The speedups are real. So are two quality problems: the model inserts extra words, and it does not stop on its own.</p> </d-title> <d-byline></d-byline> <d-article> <d-contents> <nav class="l-text figcaption"> <h3>Contents</h3> <div> <a href="#why-batch-one-tts-is-a-launch-overhead-problem">Why batch-one TTS is a launch-overhead problem</a> </div> <div> <a href="#three-facts-that-make-reuse-possible">Three facts that make reuse possible</a> </div> <div> <a href="#results-on-one-rtx-5090">Results on one RTX 5090</a> </div> <ul> <li> <a href="#where-the-time-goes">Where the time goes</a> </li> <li> <a href="#most-of-the-latency-win-came-from-ordinary-engineering">Most of the latency win came from ordinary engineering</a> </li> </ul> <div> <a href="#what-the-quality-checks-show">What the quality checks show</a> </div> <div> <a href="#when-does-this-transfer">When does this transfer</a> </div> <div> <a href="#takeaways">Takeaways</a> </div> </nav> </d-contents> <h2 id="why-batch-one-tts-is-a-launch-overhead-problem">Why batch-one TTS is a launch-overhead problem</h2> <p>A voice agent sits there until the slowest model in the cascade spits out its first token. For text-to-speech (TTS), I keep staring at two numbers. <em>Time to first chunk</em> (TTFC) is how long before any audio can play. The <em>real-time factor</em> (RTF) is compute time per second of audio, and it has to stay well below 1 for gap-free streaming.</p> <p>Codec-language-model TTS turns both into a decoding problem. Qwen3-TTS-12Hz <d-cite key="qwen3tts"></d-cite> emits one 16-codebook codec frame per 80 ms of audio. A 28-layer <em>talker</em> transformer predicts codebook 0, and a 5-layer <em>code predictor</em> fills codebooks 1–15, one autoregressive step at a time. At batch size one, every one of those steps is a small memory-bound matrix-vector product. You mostly pay for the gaps between launches. Persistent megakernels fuse a whole forward pass into one launch, which is why people built them for LLM decoding <d-cite key="hazymegakernel,mpk,alpindale"></d-cite>.</p> <p>So, can a megakernel someone hand-tuned for a <em>text</em> model actually help a <em>speech</em> model, if I don’t write a new kernel?</p> <h2 id="three-facts-that-make-reuse-possible">Three facts that make reuse possible</h2> <p>I started from an open-source megakernel for Qwen3-0.6B decoding <d-cite key="alpindale"></d-cite>, itself derived from MegaQwen <d-cite key="megaqwen"></d-cite>. It runs 128 persistent blocks of 512 threads with in-kernel grid barriers and reaches about 1,000 tokens/s on an RTX 5090.</p> <p>Three fairly boring facts made the reuse possible.</p> <ol> <li>Same shape. The Qwen3-TTS talker has the same backbone as Qwen3-0.6B <d-cite key="qwen3"></d-cite>: hidden size 1,024, 28 layers, 16 query and 8 KV heads of dimension 128, and MLP width 3,072. Only the vocabulary (3,072 codec ids), an untied output head, and the RoPE base differ. The vocabulary is a build constant, and RoPE tables come from the host.</li> <li>Depth is a runtime argument. The kernel loops <code class="language-plaintext highlighter-rouge">for layer in 0..num_layers</code>, with <code class="language-plaintext highlighter-rouge">num_layers</code> passed at launch. The 5-layer code predictor has the same per-layer shape, so the same compiled binary runs it with <code class="language-plaintext highlighter-rouge">num_layers=5</code>.</li> <li>A tiny input hook. TTS decode steps take a <em>sum</em> of 16 codebook embeddings plus a text embedding, so there is no single token id. A three-line expression makes a negative id read a pre-written buffer instead of the embedding table, at the kernel’s two entry points. Including an <code class="language-plaintext highlighter-rouge">#ifndef</code> guard for the vocabulary size, the entire kernel diff is 14 added and 6 removed lines in a ~1,600-line file, comments included.</li> </ol> <div class="language-c highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">const</span> <span class="n">__nv_bfloat16</span> <span class="o">*</span><span class="n">embed_row</span> <span class="o">=</span>
+    </script> </d-front-matter> <header> <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top" role="navigation"> <div class="container"> <a class="navbar-brand title font-weight-lighter" href="/2027/"> ICLR Blogposts 2027 </a> <button class="navbar-toggler collapsed navbar-toggler-main" type="button" data-nav-toggle="navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation"> <span class="sr-only">Toggle navigation</span> <span class="icon-bar top-bar"></span> <span class="icon-bar middle-bar"></span> <span class="icon-bar bottom-bar"></span> </button> <div class="collapse navbar-collapse navbar-collapse-main" id="navbarNav"> <ul class="navbar-nav navbar-menu-list flex-nowrap"> <li class="nav-item "> <a class="nav-link" href="/2027/about/">about </a> </li> <li class="nav-item "> <a class="nav-link" href="/2027/call/">call for blogposts </a> </li> <li class="nav-item "> <a class="nav-link" href="/2027/submitting/">submitting </a> </li> <li class="nav-item "> <a class="nav-link" href="/2027/reviewing/">reviewing </a> </li> <li class="nav-item dropdown "> <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-nav-dropdown-toggle="true" aria-haspopup="true" aria-expanded="false">past iterations </a> <div class="dropdown-menu dropdown-menu-right" aria-labelledby="navbarDropdown"> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2027/"><strong>2027</strong></a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2026/">2026</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2025/">2025</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2024/">2024</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2023/">2023</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blog-track.github.io/home/" rel="external nofollow noopener" target="_blank">2022</a> </div> </li> <li class="nav-item"> <button id="search-toggle" type="button" title="Search" aria-label="Open search"> <span class="nav-link">ctrl k <i class="fa-solid fa-magnifying-glass"></i></span> </button> </li> <li class="toggle-container"> <button id="light-toggle" type="button" title="Change theme" aria-label="Change color theme"> <i class="fa-half-sun-moon" id="light-toggle-system"></i> <i class="fa-solid fa-moon" id="light-toggle-dark"></i> <i class="fa-solid fa-sun" id="light-toggle-light"></i> </button> </li> </ul> </div> </div> </nav> <progress id="progress" value="0"> <div class="progress-container"> <span class="progress-bar"></span> </div> </progress> </header> <div class="post distill"> <d-title> <h1>Reusing a Text-LLM Megakernel for Streaming TTS: What Transferred and What Broke</h1> <p>Persistent megakernels make batch-one LLM decoding fast by removing launch overhead. I took one written for a 0.6B text model and ran both transformer stages of a streaming codec-language-model TTS system through it, with a 20-line kernel diff. The latency numbers mostly landed, but quality did not: every clip gains a spurious syllable, and the model never stops on its own.</p> </d-title> <d-byline></d-byline> <d-article> <d-contents> <nav class="l-text figcaption"> <h3>Contents</h3> <div> <a href="#why-batch-one-tts-is-a-launch-overhead-problem">Why batch-one TTS is a launch-overhead problem</a> </div> <div> <a href="#three-facts-that-make-reuse-possible">Three facts that make reuse possible</a> </div> <div> <a href="#results-on-one-rtx-5090">Results on one RTX 5090</a> </div> <ul> <li> <a href="#where-the-time-goes">Where the time goes</a> </li> <li> <a href="#most-of-the-latency-win-came-from-ordinary-engineering">Most of the latency win came from ordinary engineering</a> </li> </ul> <div> <a href="#what-the-quality-checks-show">What the quality checks show</a> </div> <div> <a href="#when-does-this-transfer">When does this transfer</a> </div> <div> <a href="#what-i-would-do-differently">What I would do differently</a> </div> </nav> </d-contents> <h2 id="why-batch-one-tts-is-a-launch-overhead-problem">Why batch-one TTS is a launch-overhead problem</h2> <p>A voice agent can’t answer until the slowest model in its cascade produces its first output. For text-to-speech (TTS) I watch two numbers. <em>Time to first chunk</em> (TTFC) is the delay before any audio can play. The <em>real-time factor</em> (RTF) is compute time per second of audio, and it has to stay well below 1 or the stream develops gaps.</p> <p>Codec-language-model TTS turns both into a decoding problem. Qwen3-TTS-12Hz <d-cite key="qwen3tts"></d-cite> emits one 16-codebook codec frame per 80 ms of audio. A 28-layer <em>talker</em> transformer reads the summed embeddings of the previous frame plus one text embedding and predicts codebook 0. A 5-layer <em>code predictor</em> then fills codebooks 1–15, one autoregressive step per codebook. At batch size one, each of those steps is a small memory-bound matrix-vector product, and most of the wall clock goes to the gaps between kernel launches. Persistent megakernels fuse a whole forward pass into one launch, which is why people built them for LLM decoding <d-cite key="hazymegakernel,mpk,alpindale"></d-cite>.</p> <p>The question I wanted answered was narrow. If I refuse to write a new kernel, how far does a megakernel tuned for a text model get a speech model, and what breaks along the way?</p> <h2 id="three-facts-that-make-reuse-possible">Three facts that make reuse possible</h2> <p>I started from an open-source megakernel for Qwen3-0.6B decoding <d-cite key="alpindale"></d-cite>, itself derived from MegaQwen <d-cite key="megaqwen"></d-cite>. It runs 128 persistent blocks of 512 threads with in-kernel grid barriers and is reported at about 1,000 tokens/s on an RTX 5090. The unmodified upstream benchmark gave me about 1,036 tokens/s on the card I rented, so the starting point reproduced.</p> <p>None of what follows is clever. It is mostly about shapes lining up.</p> <ol> <li>Same shape. The Qwen3-TTS talker has the Qwen3-0.6B backbone <d-cite key="qwen3"></d-cite>: hidden size 1,024, 28 layers, 16 query and 8 KV heads of dimension 128, MLP width 3,072. What differs is the vocabulary (3,072 codec ids instead of 151,936 text tokens), an untied output head, a RoPE base of 10<sup>6</sup>, and a multimodal RoPE configuration that comes back to bite later. The vocabulary size is a compile-time constant, so I made it overridable and built a TTS variant. The RoPE cos/sin tables are computed on the host, so the base change needed no kernel edit.</li> <li>Depth is a runtime argument. The kernel loops over <code class="language-plaintext highlighter-rouge">num_layers</code> layers, and <code class="language-plaintext highlighter-rouge">num_layers</code> is passed at launch. The code predictor has the same per-layer shape as the talker, so I packed its five layers into the same weight layout, gave it its own small KV cache, and called the same compiled binary with <code class="language-plaintext highlighter-rouge">num_layers=5</code>. Its 15 group-specific embeddings and output heads (2,048 entries each) stay in PyTorch between kernel calls, and the kernel’s fixed-size LM head is fed a dummy matrix. It isn’t pretty, but it works.</li> <li>A tiny input hook. A TTS decode step consumes a sum of 17 embeddings (16 codebooks plus one text token), so there is no single token id to look up. A separate embedding kernel before every step would add a launch and a dependency per frame. Instead, a negative id now tells the kernel to read a buffer that Python has already filled:</li> </ol> <div class="language-c highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="k">const</span> <span class="n">__nv_bfloat16</span> <span class="o">*</span><span class="n">embed_row</span> <span class="o">=</span>
   <span class="p">(</span><span class="n">input_token_id</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">?</span> <span class="n">embed_weight</span> <span class="o">+</span> <span class="n">input_token_id</span> <span class="o">*</span> <span class="n">HIDDEN_SIZE</span>
                         <span class="o">:</span> <span class="n">hidden_buffer</span><span class="p">;</span>
-</code></pre></div></div> <h2 id="results-on-one-rtx-5090">Results on one RTX 5090</h2> <table> <thead> <tr> <th>Metric</th> <th>Result</th> <th>Target</th> </tr> </thead> <tbody> <tr> <td>TTFC, first complete codec frame</td> <td>50.5 ms</td> <td>&lt; 90 ms</td> </tr> <tr> <td>TTFC, streaming, mean of 3 runs</td> <td>81.6 ms</td> <td>&lt; 90 ms</td> </tr> <tr> <td>TTFC, streaming, all runs and text lengths</td> <td>78–98 ms</td> <td>&lt; 90 ms</td> </tr> <tr> <td>RTF, non-streaming / streaming</td> <td>0.175 / 0.234</td> <td>&lt; 0.3</td> </tr> <tr> <td>Code predictor, PyTorch</td> <td>179 ms/frame (RTF ≥ 2.24)</td> <td>-</td> </tr> <tr> <td>Code predictor, reused megakernel</td> <td>9.8 ms greedy (18×) / 10.9 ms sampled (16.4×)</td> <td>-</td> </tr> </tbody> </table> <p>Batch size 1, bf16, CUDA 12.8, PyTorch 2.7+. Timings use <code class="language-plaintext highlighter-rouge">perf_counter</code> with <code class="language-plaintext highlighter-rouge">torch.cuda.synchronize()</code> and exclude warm-up. The baseline RTF comes from the predictor alone (179 ms per 80 ms frame), so it is a lower bound. Some streaming runs went over 90 ms.</p> <p>The code predictor is what blew the RTF budget. Fifteen dependent steps per frame, and each of those steps was about 70 small PyTorch launches. Once that loop ran on the reused kernel, RTF went from at least 2.24 down to 0.175.</p> <h3 id="where-the-time-goes">Where the time goes</h3> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/frame-budget-480.webp 480w,/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/frame-budget-800.webp 800w,/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/frame-budget-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/frame-budget.png" class="img-fluid" width="100%" height="auto" loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <div class="caption">Steady-state compute per 80 ms frame (≈15 ms). The code predictor's 15 sequential launches still dominate.</div> <p>Time to the first frame: tokenize 2.3 ms, embedding build 7.2 ms, prefill (8 single-token steps) 24.9 ms, first talker step 3.1 ms, and first code-predictor pass 13.0 ms, for 50.5 ms total.</p> <h3 id="most-of-the-latency-win-came-from-ordinary-engineering">Most of the latency win came from ordinary engineering</h3> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/ttfc-trajectory-480.webp 480w,/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/ttfc-trajectory-800.webp 800w,/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/ttfc-trajectory-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/ttfc-trajectory.png" class="img-fluid" width="100%" height="auto" loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <div class="caption">Streaming TTFC after each change (log scale). Intermediate values are approximate single measurements.</div> <p>The first streaming number I wrote down was 35,932 ms. Getting it down from there was mostly unglamorous engineering:</p> <ul> <li>A list became a generator (about 1,096 ms).</li> <li>Warming up the vocoder removed an 834 ms first call (about 192 ms).</li> <li>Warming up the <em>sampling</em> path, not just argmax, removed a 107 ms first predictor call (about 92 ms).</li> <li>Batching and caching constant embeddings brought it to 81.6 ms.</li> </ul> <p>That’s about 440× if you stay inside the streaming measurement. Stack that same 35,932 ms baseline against the 50.5 ms first-frame number and you can quote 711×, but the two clocks don’t share a boundary. I would not lead with 711×.</p> <h2 id="what-the-quality-checks-show">What the quality checks show</h2> <p>I scored the five released audio samples on a CPU with Whisper large-v3 <d-cite key="whisper"></d-cite>, UTMOS <d-cite key="utmos"></d-cite>, and TorchAudio-Squim <d-cite key="squim"></d-cite>. I had no reference-implementation audio, so these are absolute numbers.</p> <table> <thead> <tr> <th>Sample</th> <th>WER</th> <th>UTMOS (trimmed)</th> <th>Non-speech tail before trimming</th> </tr> </thead> <tbody> <tr> <td>short (5 words)</td> <td>0.20</td> <td>3.19</td> <td>2.7 s</td> </tr> <tr> <td>e2e test (10 words)</td> <td>0.40</td> <td>3.54</td> <td>0.5 s</td> </tr> <tr> <td>medium / long / streaming demo</td> <td>n/a (input text not saved)</td> <td>3.62 / 4.00 / 3.67</td> <td>12.8 / 21.8 / 27.0 s</td> </tr> </tbody> </table> <div> <p><em>short (5 words)</em></p> <audio controls="" preload="none" src="/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/demo_short_trimmed.wav"></audio> <p><em>e2e test (10 words)</em></p> <audio controls="" preload="none" src="/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/tts_e2e_test_trimmed.wav"></audio> <p><em>medium</em></p> <audio controls="" preload="none" src="/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/demo_medium_trimmed.wav"></audio> <p><em>long</em></p> <audio controls="" preload="none" src="/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/demo_long_trimmed.wav"></audio> <p><em>streaming demo</em></p> <audio controls="" preload="none" src="/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/tts_streaming_demo_trimmed.wav"></audio> </div> <p>UTMOS is measured on copies trimmed after generation to the end of speech (VAD, 250 ms margin, fade-out). Whole-file UTMOS on the raw files is 1.42–3.58.</p> <p>Whatever speech is actually in the file sounds okay. Two problems are still sitting there.</p> <ul> <li>Spurious syllables get inserted (“Hello <em>Cher</em>, how are you today?”). Pooled WER is 5/15 on the two known texts, or 3/15 if you don’t count Whisper writing “megakernel” as “mega kernel”.</li> <li>The model doesn’t stop. Generation runs to a word-count frame cap, leaving up to 27 s of low-level non-speech, where UTMOS drops to about 1.2–1.5.</li> </ul> <p>I can point at two shortcuts that would explain this. I still haven’t run the ablation that would tell me which one, so I’m guessing. One is that the kernel implements 1-D RoPE <d-cite key="roformer"></d-cite>, while the talker is configured for multimodal RoPE (sections [24, 20, 20]) <d-cite key="qwen2vl"></d-cite>. Second, the official generation code suppresses certain special tokens and this implementation doesn’t. Either way, end-of-speech isn’t reliably emitted.</p> <h2 id="when-does-this-transfer">When does this transfer</h2> <p>I got away with the reuse because a few conditions happened to line up:</p> <ul> <li>The auxiliary transformer has the same per-layer shape as the main one.</li> <li>Depth is a runtime argument, not a template parameter.</li> <li>Everything that differs (input embedding, vocabulary-specific heads, RoPE tables) lives outside the fused layer loop.</li> </ul> <p>If the shapes differ, you need a second build. If the positional scheme differs inside attention, as here, reuse is fast but not exact. Reuse also leaves the sequential structure untouched: 15 dependent predictor launches per frame and 8 single-token prefill steps remain the next targets.</p> <h2 id="takeaways">Takeaways</h2> <p>Before you sit down to write a new kernel, check whether the shapes already match. A text-LLM megakernel might already cover the stages in a speech model.</p> <p>In this pipeline, warming up the first call and fixing the generator plumbing moved the needle more than the kernel did. Warming up argmax does not warm up sampling. I found that out the annoying way.</p> <p>Latency is the easy number to brag about. This pipeline hits its latency targets and still doesn’t know when to stop talking.</p> </d-article> <d-appendix> <d-footnote-list></d-footnote-list> <d-citation-list></d-citation-list> </d-appendix> <d-bibliography src="/2027/assets/bibliography/2027-04-30-megakernel-reuse-streaming-tts.bib"></d-bibliography> <d-article> <h2 class="text-3xl font-semibold mb-4 mt-12">Enjoy Reading This Article?</h2> <p class="mb-2">Here are some more articles you might like to read next:</p> <ul class="list-disc pl-7 my-3 space-y-2 marker:text-[var(--global-theme-color)]"> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/why-short-helps-long/">Why do short windows help at long contexts? A mechanistic perspective</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/who-watches-the-watcher/">Who Watches the Watcher? Lessons Learned from Evaluating Agent Monitors and Auditors</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/when-b-is-correct/">When B Is Correct</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/what-kronecker-preconditioners-cannot-see/">What Kronecker Preconditioners Cannot See</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/what-did-the-alignment-learn/">Wrong Clips, Right Categories: What Cross-Modal Alignment Actually Learns</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/uncertainty-schur-convexity/">The Fundamental Role of Schur-Convexity in Uncertainty Estimation</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/two-roads-to-no/">Two Roads to No: Refusal Neuron vs Refusal Direction</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/two-fragments-or-silence/">Two Fragments, or Silence</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/toward-observability-in-physical-ai/">Toward Observability in Physical AI: Offline Diagnostics for Imitation-Learning Policies in Robotics</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/slide-then-match/">Slide, then Match: Backpropagation by Hand Without Chasing Indices</a> </li> </ul> <br> <br> </d-article> </div> <footer class="sticky-bottom mt-5" role="contentinfo"> <div class="container"> © Copyright 2026 ICLR Blog. Powered by <a href="https://jekyllrb.com/" target="_blank" rel="external nofollow noopener">Jekyll</a> with <a href="https://github.com/alshedivat/al-folio" rel="external nofollow noopener" target="_blank">al-folio</a> theme. Hosted by <a href="https://pages.github.com/" target="_blank" rel="external nofollow noopener">GitHub Pages</a>. Photos from <a href="https://unsplash.com" target="_blank" rel="external nofollow noopener">Unsplash</a>. </div> </footer> <script>
+</code></pre></div></div> <p>The same expression goes in at both of the kernel’s entry points (persistent and direct decode). Counting the <code class="language-plaintext highlighter-rouge">#ifndef</code> guard for the vocabulary size, the whole diff against upstream is 14 added and 6 removed lines in a file of about 1,600 lines, comments included. Ordinary token ids behave exactly as before, so the text model still builds and runs from the same source.</p> <p>The fiddly work was outside the kernel. The talker is primed with an 8-step sequence: three role tokens, four fused codec-tag steps, and the first text token together with codec BOS. Correct conditioning required matching the official generation code exactly, down to three “thinking” codec ids that are easy to miss.</p> <h2 id="results-on-one-rtx-5090">Results on one RTX 5090</h2> <table> <thead> <tr> <th>Metric</th> <th>Result</th> <th>Target</th> </tr> </thead> <tbody> <tr> <td>TTFC, first complete codec frame</td> <td>50.5 ms</td> <td>&lt; 90 ms</td> </tr> <tr> <td>TTFC, streaming, mean of 3 runs</td> <td>81.6 ms</td> <td>&lt; 90 ms</td> </tr> <tr> <td>TTFC, streaming, all runs and text lengths</td> <td>78–98 ms</td> <td>&lt; 90 ms</td> </tr> <tr> <td>RTF, non-streaming / streaming</td> <td>0.175 / 0.234</td> <td>&lt; 0.3</td> </tr> <tr> <td>Code predictor, PyTorch</td> <td>179 ms/frame (RTF ≥ 2.24)</td> <td>n/a</td> </tr> <tr> <td>Code predictor, reused megakernel</td> <td>9.8 ms greedy (18.3×) / 10.9 ms sampled (16.4×)</td> <td>n/a</td> </tr> </tbody> </table> <p>Setup: batch size 1, bf16 weights, CUDA 12.8, PyTorch 2.7+, one rented RTX 5090. Timings use <code class="language-plaintext highlighter-rouge">time.perf_counter()</code> with <code class="language-plaintext highlighter-rouge">torch.cuda.synchronize()</code> barriers and exclude warm-up. The first-frame TTFC and the non-streaming RTF come from a single 50-frame test utterance (greedy talker, sampled code predictor, vocoder excluded from RTF). The streaming numbers are the mean of 3 runs after one warm-up run. I didn’t keep per-run logs, so there is no median, and some streaming runs did go over 90 ms. The 2.24 baseline counts only the predictor (179 ms per 80 ms frame), so it is a lower bound.</p> <p>The code predictor is what blew the RTF budget. A frame needs 15 dependent predictor steps, and in PyTorch each step was about 70 separate kernel launches across the five layers. On the reused kernel each step is one launch, and RTF fell from at least 2.24 to 0.175.</p> <p>For scale, the Qwen3-TTS report gives a 97 ms first-packet latency and RTF 0.288 for the same 0.6B 12 Hz model at concurrency 1 <d-cite key="qwen3tts"></d-cite>. That comes from an internal vLLM-based engine <d-cite key="vllm"></d-cite> on unspecified hardware with a 4-frame (320 ms) packet. The hardware and the packet size both differ, and so does where the clock stops, so I don’t read my numbers as a speedup over theirs.</p> <h3 id="where-the-time-goes">Where the time goes</h3> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/frame-budget-480.webp 480w,/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/frame-budget-800.webp 800w,/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/frame-budget-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/frame-budget.png" class="img-fluid" width="100%" height="auto" loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <div class="caption">Steady-state compute per 80 ms frame (about 15 ms). The code predictor's 15 sequential launches still dominate.</div> <p>Time to the first frame breaks down as tokenize 2.3 ms, embedding build 7.2 ms, prefill 24.9 ms, first talker step 3.1 ms, and first code-predictor pass 13.0 ms, for 50.5 ms total. Prefill is the biggest single term because it is eight sequential single-token steps at about 3 ms each. In steady state, roughly 11 of the 15 ms per frame belong to the code predictor.</p> <h3 id="most-of-the-latency-win-came-from-ordinary-engineering">Most of the latency win came from ordinary engineering</h3> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/ttfc-trajectory-480.webp 480w,/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/ttfc-trajectory-800.webp 800w,/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/ttfc-trajectory-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/ttfc-trajectory.png" class="img-fluid" width="100%" height="auto" loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <div class="caption">Streaming TTFC after each change (log scale). Intermediate values are approximate single measurements.</div> <p>The first streaming number I wrote down was 35,932 ms. The frame loop built a list of every frame (up to 2,048) before handing anything to the audio side. Here is what got it down, in order:</p> <ul> <li>Turning that list into a generator: about 1,096 ms.</li> <li>Warming up the vocoder, whose first call cost 834 ms against 38 ms warm: about 192 ms.</li> <li>Warming up the <em>sampling</em> path (top-k, softmax, multinomial). I had warmed argmax, which leaves sampling cold. The first sampled predictor call cost 107 ms against 13 ms warm. After that: about 92 ms.</li> <li>Batching the text-projection calls (14 ms down to 7 ms) and caching the constant role, special-token, and codec-tag embeddings (about 6 ms): 81.6 ms.</li> </ul> <p>Streaming TTFC only tracks first-frame latency because the first frame goes out as its own 80 ms chunk instead of waiting for a full 10-frame chunk.</p> <p>Streaming against streaming, 35,932 ms to 81.6 ms is about 440×. You could also divide the same 35,932 ms by the 50.5 ms first-frame number and get 711×, but those two clocks stop at different places. I wouldn’t quote 711×.</p> <h2 id="what-the-quality-checks-show">What the quality checks show</h2> <p>I scored the five audio files released with the code on a CPU. Because generation doesn’t stop on its own (more on that below), I also made trimmed copies: Silero VAD <d-cite key="silerovad"></d-cite>, 250 ms kept after the last speech segment, a fade-out, and one gain step toward −16 LUFS. Intelligibility comes from two deterministic CTC recognizers fine-tuned on LibriSpeech, HuBERT-Large <d-cite key="hubert"></d-cite> and wav2vec 2.0 Large <d-cite key="wav2vec2"></d-cite>, with greedy decoding and Whisper’s text normalizer <d-cite key="whisper"></d-cite>. Naturalness comes from UTMOS <d-cite key="utmos"></d-cite> and DNSMOS P.835 <d-cite key="dnsmos"></d-cite>. Only two of the five samples have their input text recorded, and I have no audio from the reference implementation, so every number here is absolute.</p> <p>I started with Whisper large-v3 for WER and dropped it. Five repeated runs with the default temperature fallback gave pooled WER anywhere from 0.27 to 1.33 on the same two files. A metric that swings that much between runs can’t tell you whether a kernel change helped or hurt.</p> <table> <thead> <tr> <th>Sample</th> <th>WER (HuBERT CTC)</th> <th>UTMOS (trimmed)</th> <th>DNSMOS OVRL (trimmed)</th> <th>Non-speech tail in original file</th> </tr> </thead> <tbody> <tr> <td>short (5 words)</td> <td>0.20</td> <td>3.19</td> <td>2.92</td> <td>2.7 s (68%)</td> </tr> <tr> <td>e2e test (10 words)</td> <td>0.50</td> <td>3.54</td> <td>2.90</td> <td>0.0 s (0%)</td> </tr> <tr> <td>medium (30 words)</td> <td>n/a</td> <td>3.62</td> <td>3.54</td> <td>12.6 s (53%)</td> </tr> <tr> <td>long (52 words)</td> <td>n/a</td> <td>4.00</td> <td>3.42</td> <td>21.7 s (52%)</td> </tr> <tr> <td>streaming demo</td> <td>n/a</td> <td>3.67</td> <td>3.19</td> <td>26.8 s (86%)</td> </tr> </tbody> </table> <div> <p><em>short (5 words)</em></p> <audio controls="" preload="none" src="/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/demo_short_trimmed.wav"></audio> <p><em>e2e test (10 words)</em></p> <audio controls="" preload="none" src="/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/tts_e2e_test_trimmed.wav"></audio> <p><em>medium (30 words)</em></p> <audio controls="" preload="none" src="/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/demo_medium_trimmed.wav"></audio> <p><em>long (52 words)</em></p> <audio controls="" preload="none" src="/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/demo_long_trimmed.wav"></audio> <p><em>streaming demo</em></p> <audio controls="" preload="none" src="/2027/assets/img/2027-04-30-megakernel-reuse-streaming-tts/tts_streaming_demo_trimmed.wav"></audio> </div> <p>The clips above are the trimmed copies. On the raw files, whole-file UTMOS falls to 1.42–3.58 and DNSMOS OVRL to 2.27–3.37.</p> <p>Scores on the speech itself are middling to decent, with the two shortest clips at the bottom. Two problems remain, and neither is subtle.</p> <p>The first is spurious syllables. Both CTC models agree exactly: pooled WER is 6/15 = 0.40 on the two known texts, on original and trimmed files alike, with no deleted words. Each clip opens with one inserted syllable (“hello <em>chir</em>, how are you”, “hello <em>ber</em>, this is”). The remaining errors are “TTS” coming out as “t t s” and “megakernel” as “megacernel”. I suspect those two are at least partly the recognizers’ fault, since LibriSpeech has no word like “megakernel”. The inserted syllables are the model’s.</p> <p>The second is that the model doesn’t stop. Every sample with a known word count ends exactly at its frame cap, which I set heuristically at twice the frames implied by 2.5 words per second. In other words, the model never emitted end-of-speech in any of these files. Of 104.6 s of released audio, 63.8 s (61%) is non-speech after the utterance. That tail isn’t clean silence either. Its RMS sits between −48 and −34 dBFS, two files contain short bursts of babble, and UTMOS on 10-second windows of the tail drops to about 1.2–1.5. Trimming fixes the samples. It doesn’t fix the generator.</p> <p>I took two shortcuts that could explain both. One is positional: the kernel implements 1-D RoPE <d-cite key="roformer"></d-cite>, while the talker is configured for multimodal RoPE with sections [24, 20, 20] <d-cite key="qwen2vl"></d-cite>. With text-only input the three position streams coincide, which is why I assumed I could skip it. I’m less sure of that now. The other is that the official generation code suppresses certain special token ids and mine doesn’t. I haven’t run the ablation that separates the two, so treat this as a hypothesis, not a diagnosis.</p> <h2 id="when-does-this-transfer">When does this transfer</h2> <p>The reuse worked because three conditions happened to hold:</p> <ul> <li>The auxiliary transformer has the same per-layer shape as the main one, so one weight layout and one set of compiled tile sizes fit both.</li> <li>Depth is a runtime argument, not a template parameter.</li> <li>Everything that differs between the stages (input embedding, vocabulary-specific heads, RoPE tables) lives outside the fused layer loop.</li> </ul> <p>If the hidden size or head layout differs, you need a second build. That costs a compile, nothing worse. The positional case is the dangerous one. If the positional scheme differs inside attention, as it does here, the reused kernel runs fast and is quietly wrong, which I’d take as a worse outcome than a build failure.</p> <p>Reuse also leaves the sequential structure alone. Each frame still pays for 15 dependent predictor launches, and prefill is still eight single-token steps. Batching the prefill into one multi-token pass and fusing the predictor’s per-group loop (embedding lookup, head, sampling) into the kernel are the obvious next cuts.</p> <h2 id="what-i-would-do-differently">What I would do differently</h2> <p>Check the shapes before writing a kernel. Here the kernel I needed already existed, and the work turned out to be a 20-line diff plus a lot of Python plumbing.</p> <p>Warm up every code path you will actually run. I warmed argmax, shipped sampling, and paid 107 ms on the first call before I noticed.</p> <p>Pick a deterministic quality metric before optimizing anything. I lost time staring at Whisper numbers that changed every run.</p> <p>And I would write the end-of-speech test first. Latency is easy to measure and easy to quote, and this pipeline hits its latency targets while still not knowing when to stop talking.</p> </d-article> <d-appendix> <d-footnote-list></d-footnote-list> <d-citation-list></d-citation-list> </d-appendix> <d-bibliography src="/2027/assets/bibliography/2027-04-30-megakernel-reuse-streaming-tts.bib"></d-bibliography> <d-article> <h2 class="text-3xl font-semibold mb-4 mt-12">Enjoy Reading This Article?</h2> <p class="mb-2">Here are some more articles you might like to read next:</p> <ul class="list-disc pl-7 my-3 space-y-2 marker:text-[var(--global-theme-color)]"> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/why-short-helps-long/">Why do short windows help at long contexts? A mechanistic perspective</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/who-watches-the-watcher/">Who Watches the Watcher? Lessons Learned from Evaluating Agent Monitors and Auditors</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/when-fewer-messages-leak-more/">When Fewer Messages Leak More: Pitfalls of Per-Message Scoring in Multi-Agent Systems</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/when-b-is-correct/">When B Is Correct</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/when-an-llm-hesitates/">When an LLM Hesitates, Should You Intervene?</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/what-kronecker-preconditioners-cannot-see/">What Kronecker Preconditioners Cannot See</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/what-grpo-dapo-gspo-change/">What GRPO, Dr. GRPO, DAPO, and GSPO Actually Change</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/what-did-the-alignment-learn/">Wrong Clips, Right Categories: What Cross-Modal Alignment Actually Learns</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/vector-hessian-vector-products/">How to compute vector-Hessian-vector products?</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/uncertainty-schur-convexity/">The Fundamental Role of Schur-Convexity in Uncertainty Estimation</a> </li> </ul> <br> <br> </d-article> </div> <footer class="sticky-bottom mt-5" role="contentinfo"> <div class="container"> © Copyright 2026 ICLR Blog. Powered by <a href="https://jekyllrb.com/" target="_blank" rel="external nofollow noopener">Jekyll</a> with <a href="https://github.com/alshedivat/al-folio" rel="external nofollow noopener" target="_blank">al-folio</a> theme. Hosted by <a href="https://pages.github.com/" target="_blank" rel="external nofollow noopener">GitHub Pages</a>. Photos from <a href="https://unsplash.com" target="_blank" rel="external nofollow noopener">Unsplash</a>. </div> </footer> <script>
   window.alFolio = {
     compatBootstrap: false
   };
@@ -154,6 +154,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/who-watches-the-watcher/";
           
         },
+      },{id: "post-when-fewer-messages-leak-more-pitfalls-of-per-message-scoring-in-multi-agent-systems",
+        
+          title: "When Fewer Messages Leak More: Pitfalls of Per-Message Scoring in Multi-Agent Systems",
+        
+        description: "Multi-agent communication pruning and privacy auditing often rely on per-message scalar scores or post-hoc trace deletion. Through three exact finite counterexamples and a 12-scenario real LLM multi-agent pilot, we show why identical per-message scores can correspond to disjoint safe message sets, why removing a message before execution can increase both secret leakage and token cost, and why protocol-level joint intervention is necessary.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/when-fewer-messages-leak-more/";
+          
+        },
       },{id: "post-when-b-is-correct",
         
           title: "When B Is Correct",
@@ -163,6 +174,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/when-b-is-correct/";
+          
+        },
+      },{id: "post-when-an-llm-hesitates-should-you-intervene",
+        
+          title: "When an LLM Hesitates, Should You Intervene?",
+        
+        description: "Average next-token uncertainty (entropy) helps rank finished answers for review, but should we edit a step when its entropy and the change in next-token probabilities since the previous step add up to a high score? In 1,171 replays limited to the length of each original continuation, the wording changed nearly half the time after one edit and fewer answers earned credit overall. Before acting on a flag, compare what the model writes from the same words with and without the edit, under the same token limit and scorer.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/when-an-llm-hesitates/";
           
         },
       },{id: "post-what-kronecker-preconditioners-cannot-see",
@@ -176,6 +198,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/what-kronecker-preconditioners-cannot-see/";
           
         },
+      },{id: "post-what-grpo-dr-grpo-dapo-and-gspo-actually-change",
+        
+          title: "What GRPO, Dr. GRPO, DAPO, and GSPO Actually Change",
+        
+        description: "Recent papers on reasoning post-training introduce many named RL objectives, but they all share one clipped surrogate. We write GRPO, Dr. GRPO, DAPO, and GSPO as changes to a small set of cells in that surrogate. Doing this shows that some pairs that look like the same fix are actually different equations.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/what-grpo-dapo-gspo-change/";
+          
+        },
       },{id: "post-wrong-clips-right-categories-what-cross-modal-alignment-actually-learns",
         
           title: "Wrong Clips, Right Categories: What Cross-Modal Alignment Actually Learns",
@@ -187,11 +220,22 @@ ninja.data = [{
             window.location.href = "/2027/blog/what-did-the-alignment-learn/";
           
         },
+      },{id: "post-how-to-compute-vector-hessian-vector-products",
+        
+          title: "How to compute vector-Hessian-vector products?",
+        
+        description: "A previous blog post in this series showed that machine learning libraries can multiply the Hessian onto a vector at 2–4 times the run time of a gradient, using 2–3 times the memory. This may still be impractical for large language models (LLMs), whose gradients operate close to a GPU's available memory, so we ask whether we can access the Hessian with less memory than a gradient if we settle for its quadratic form, a vector-Hessian-vector product (VHVP). We explain how to compute such VHVPs using classical automatic differentiation (AD) techniques and find that, once compiled, they cost less than a Hessian-vector product (HVP) in time, and less than a gradient in memory, allowing us to efficiently work with the Hessian at language model scale.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/vector-hessian-vector-products/";
+          
+        },
       },{id: "post-the-fundamental-role-of-schur-convexity-in-uncertainty-estimation",
         
           title: "The Fundamental Role of Schur-Convexity in Uncertainty Estimation",
         
-        description: "A short two-sentence abstract belongs here. It should summarize the post in plain text, without mathematics or hyperlinks, to mirror the website description field.",
+        description: "We discuss how Schur convexity is a fundamental property of many confidences scores used for selective prediction in deep learning. We provide an intuitive introduction centred around the idea that confidence should decrease after a “Robin Hood” transfer that increases equality between softmax probabilities. We then discuss the quiet prevalence of Schur convex confidence scores in the literature, as well as the limits of how it characterises confidence score behaviour.",
         section: "Posts",
         handler: () => {
           
@@ -231,6 +275,28 @@ ninja.data = [{
             window.location.href = "/2027/blog/toward-observability-in-physical-ai/";
           
         },
+      },{id: "post-teaching-qwen-why",
+        
+          title: "Teaching Qwen Why",
+        
+        description: "We reproduce and open-source the synthetic document finetuning (SDF) and difficult advice midtraining alignment techniques from Anthropic's Teaching Claude Why on the Qwen 2.5 32B and 72B models, and find that they reduce agentic misalignment on out-of-distribution evaluations. Among the data generation choices we study, the teacher model that writes the training data matters the most. Stories about a generic AI also reduce misalignment more than stories about a named AI assistant, which suggests that stories shape the model's expectations of AIs in general rather than of a particular persona.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/teaching-qwen-why/";
+          
+        },
+      },{id: "post-does-spatial-consistency-live-in-pixels-3d-or-code",
+        
+          title: "Does Spatial Consistency Live in Pixels, 3D, or Code?",
+        
+        description: "Comparative analysis of spatial consistency across video world models, geometric RL, 3D spatial memory, Code World Models, DLSS-class G-buffer neural rendering, and deterministic graphics pipelines.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/spatial-consistency-pixels-3d-code/";
+          
+        },
       },{id: "post-slide-then-match-backpropagation-by-hand-without-chasing-indices",
         
           title: "Slide, then Match: Backpropagation by Hand Without Chasing Indices",
@@ -242,15 +308,26 @@ ninja.data = [{
             window.location.href = "/2027/blog/slide-then-match/";
           
         },
-      },{id: "post-how-i-built-a-virtual-fitting-room-to-compare-sizes",
+      },{id: "post-can-a-3d-virtual-try-on-reproduce-the-change-in-t-shirt-hem-position-across-sizes",
         
-          title: "How I Built a Virtual Fitting Room to Compare Sizes",
+          title: "Can a 3D Virtual Try-On Reproduce the Change in T-Shirt Hem Position Across...",
         
-        description: "I carried out a one-person feasibility study using an approximate avatar, measured factory T-shirt samples, and real try-on photos. The study showed visible changes in garment fit across sizes, with differences between the rendered hems and the worn photos.",
+        description: "This one-person feasibility study compared a fixed-pose 3D try-on with worn photographs of measured L and XL T-shirt samples. The front photos left the direction of hem movement unresolved. In the back view, the rendered hem rose from L to XL while the photographed hem fell.",
         section: "Posts",
         handler: () => {
           
             window.location.href = "/2027/blog/size-aware-virtual-fitting/";
+          
+        },
+      },{id: "post-scaling-laws-for-marketing-ai",
+        
+          title: "Scaling Laws for Marketing AI",
+        
+        description: "How does a transformer's loss on next-basket prediction scale with the number of households, model size, compute, and the length of each household's purchase history? We train seven decoder-only transformers across seven data sizes on a year of household grocery purchases spanning 1,460 product categories, and fit scaling laws to the results. Customers turn out to be the scarce resource, data should grow faster than the model, and breadth beats depth.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/scaling-laws-for-marketing-ai/";
           
         },
       },{id: "post-what-a-scaling-curve-leaves-out-inside-a-harness",
@@ -262,6 +339,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/scaling-curve-leaves-out/";
+          
+        },
+      },{id: "post-same-predictions-opposite-treatment-effects",
+        
+          title: "Same Predictions, Opposite Treatment Effects",
+        
+        description: "Two synthetic populations have the same distribution of recorded treatments and outcomes, yet treating everyone helps in one population and harms in the other. Any fixed predictor that uses only treatment assignment has identical population performance across these worlds, although scores on finite test samples fluctuate. An exact one-step model shows where the preferred policy reverses and which assumptions determine its worst-case value.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/same-predictions-opposite-treatment-effects/";
           
         },
       },{id: "post-same-collision-different-prediction-a-lesson-in-jepa-masking",
@@ -297,11 +385,22 @@ ninja.data = [{
             window.location.href = "/2027/blog/rubrics-and-rl/";
           
         },
+      },{id: "post-separating-the-evaluation-of-scientists-from-the-evaluation-of-science",
+        
+          title: "Separating the Evaluation of Scientists From the Evaluation of Science",
+        
+        description: "Current evaluation methods fail to properly differentiate the scientific output from the researcher’s contributions. Doing so is critical in the AI era to incentivize researchers to pursue the core objectives of science: bettering society, improving human understanding, and educating future researchers. We provide three concrete recommendations — testimonials, public engagement, and author interviews — to facilitate better evaluations of the scientists themselves.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/rethinking-scientific-evaluation/";
+          
+        },
       },{id: "post-reproducible-is-not-verified-lessons-from-pyod-39-s-pca-detector",
         
           title: "Reproducible Is Not Verified: Lessons from PyOD's PCA Detector",
         
-        description: "Reproducing a result shows that code behaves the same way twice, not that it implements the method it cites. We illustrate this gap with PyOD's PCA detector. Its documentation references Shyu et al., but the anomaly score depends on the arbitrary sign of the eigenvectors and largely ignores the correlation structure. Because of this sign dependence, even ADBench's published PCA numbers turn out to be reproducible only with a scikit-learn version the benchmark never pinned. Although the deviation has been public since 2019, the detector nonetheless became a widely used baseline. Inspired by how security vulnerabilities are tracked, we sketch correctness advisories that link known deviations to the results they affect.",
+        description: "Reproducibility in scientific practice typically means that published code produces the same numbers when fed the same input, not that it implements the method it cites. We illustrate this gap with PyOD’s PCA detector. Its documentation references Shyu et al., but the anomaly score depends on the arbitrary sign of the eigenvectors and largely ignores the correlation structure. Because of this sign dependence, even ADBench’s published PCA numbers turn out to be reproducible only with a scikit-learn version the benchmark never pinned. Although the deviation has been public since 2019, the detector has nonetheless remained a common baseline, reported under a method it does not implement. Inspired by how security vulnerabilities are tracked, we sketch correctness advisories that link known deviations to the results they affect.",
         section: "Posts",
         handler: () => {
           
@@ -312,7 +411,7 @@ ninja.data = [{
         
           title: "How Many Tasks Make an AI Evaluation Decision Repeatable?",
         
-        description: "An item count chosen for global score dependability need not achieve a specified level of repeat agreement at a pass/fail threshold. We compare the standard projected dependability coefficient Phi with exact finite-pool classification probabilities on matched response matrices from seven historical AI benchmark populations and three fixed synthetic cuts. On SWE-bench Verified, the projected count is 43 items, while 66 items are required for 90% mean agreement.",
+        description: "On SWE-bench Verified, 43 tasks make scores dependable (Φ ≥ 0.90), but with the pass mark at the median score it takes 66 before two random task sets give the same pass/fail verdict 90% of the time on average. Across seven benchmarks, again at the median, the count for 90% agreement runs from about a fifth fewer than the Φ count to almost ten times it, so decide which target you need before choosing how many tasks to run.",
         section: "Posts",
         handler: () => {
           
@@ -328,6 +427,28 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/remembering-everything/";
+          
+        },
+      },{id: "post-what-changes-the-reliability-exponent",
+        
+          title: "What Changes the Reliability Exponent",
+        
+        description: "Under independent step errors, the chance of finishing a task is the per-step reliability raised to the horizon, so a planner that leaves both of those fixed does not appear in the formula. Verification and per-step search change the base instead, and the verifier curve is the same product applied to one accepted step. We derive the search curve and its sample budget here, and use the three curves to read the end-to-end success rates that OSWorld and WebArena report.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/reliability-exponent/";
+          
+        },
+      },{id: "post-the-price-of-patience-what-batch-inference-can-promise-the-grid",
+        
+          title: "The Price of Patience: What Batch Inference Can Promise the Grid",
+        
+        description: "A batch discount rewards buyers for accepting a longer turnaround window, but it does not tell a utility how much demand a data centre can shed, when, or for how long. In a worked example with two jobs and four hours of curtailment, both jobs finish on time with one long interruption, while neither finishes with four short ones if the jobs can’t resume between slots. This distinction matters particularly when downstream tasks depend on those results and the utility needs a reliable commitment at the meter.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/price-of-patience/";
           
         },
       },{id: "post-preserving-the-tail-how-probabilistic-optimization-alignment-and-architectural-balancing-erode-epistemic-exceptions",
@@ -350,6 +471,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/polyglot-dgm/";
+          
+        },
+      },{id: "post-policy-ratio-clipping-in-llm-rlvr-from-ppo-grpo-and-dapo-to-verl",
+        
+          title: "Policy Ratio Clipping in LLM RLVR: From PPO, GRPO, and DAPO to veRL...",
+        
+        description: "This post analyzes four-quadrant importance ratio bounds in LLM RLVR and explains why vanilla PPO leaves negative-advantage outliers unclipped. It traces how Dual-Clip PPO became an always-on default in veRL while remaining opt-in across six other open-source frameworks, and examines three regimes where a fixed c = 3.0 cap breaks down.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/policy-ratio-clipping-rlvr/";
           
         },
       },{id: "post-one-recipe-for-the-geometries-of-flow-matching-from-densities-to-amplitudes",
@@ -385,15 +517,26 @@ ninja.data = [{
             window.location.href = "/2027/blog/mirror-test/";
           
         },
-      },{id: "post-one-kernel-two-transformers-what-a-text-llm-megakernel-teaches-us-about-streaming-tts",
+      },{id: "post-reusing-a-text-llm-megakernel-for-streaming-tts-what-transferred-and-what-broke",
         
-          title: "One Kernel, Two Transformers - What a Text-LLM Megakernel Teaches Us About Streaming...",
+          title: "Reusing a Text-LLM Megakernel for Streaming TTS: What Transferred and What Broke",
         
-        description: "Persistent megakernels have made batch-one LLM decoding fast by removing launch overhead. I take one written for a 0.6B text model and reuse it, almost unchanged, for both transformer stages of a streaming codec-language-model TTS system. The speedups are real. So are two quality problems: the model inserts extra words, and it does not stop on its own.",
+        description: "Persistent megakernels make batch-one LLM decoding fast by removing launch overhead. I took one written for a 0.6B text model and ran both transformer stages of a streaming codec-language-model TTS system through it, with a 20-line kernel diff. The latency numbers mostly landed, but quality did not: every clip gains a spurious syllable, and the model never stops on its own.",
         section: "Posts",
         handler: () => {
           
             window.location.href = "/2027/blog/megakernel-reuse-streaming-tts/";
+          
+        },
+      },{id: "post-when-medicine-stops-being-a-language-problem",
+        
+          title: "When Medicine Stops Being a Language Problem",
+        
+        description: "Frontier language models clear medical board exams above 90% and still stumble on real hospital charts, imaging, and inpatient care. The gap is not just a dataset flaw: it shows how far human-compiled clinical language carries AI, and where hospital reality and biology take over.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/medical-ai-benchmarks/";
           
         },
       },{id: "post-mathematical-intuitions-behind-long-context-attention",
@@ -429,11 +572,22 @@ ninja.data = [{
             window.location.href = "/2027/blog/loopuno/";
           
         },
+      },{id: "post-do-more-loops-mean-better-reasoning",
+        
+          title: "Do More Loops Mean Better Reasoning?",
+        
+        description: "Looped language models add computation by repeatedly applying shared weights to internal representations before predicting each token. We investigate how recurrent depth affects mathematical accuracy, what information becomes accessible inside their recurrent states, and whether additional computation helps models detect or instead propagate errors.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/looped-transformers/";
+          
+        },
       },{id: "post-scaling-small-llms-to-128k-reasoning-with-a-critic",
         
           title: "Scaling Small LLMs to 128K Reasoning with a Critic",
         
-        description: "When training small LLMs with long chain-of-thought (CoT) reinforcement learning, we observe that performance gains are difficult to sustain: training may improve at intermediate stages but degrade later in the run. We trace this instability to two interacting causes: 1) the open-sourced data contains noisy or unverifiable labels and problems whose difficulty is poorly matched to the base model, leading to sparse or misleading reward signals; 2) over extremely long reasoning trajectories, the GRPO-style group-average baseline remains a coarse response-level reference, providing limited information for token-level credit assignment and leaving later-stage training vulnerable to performance degradation.  To address these challenges, we develop a critic-equipped GRPO recipe for long-CoT RL in small LLMs. On the data side, a three-stage pipeline audits and recalibrates the open-source data to the target checkpoint. On the algorithm side, we retain the group structure of GRPO, while introducing a learned value function to provide token-level credit assignment. We make a set of modifications to make this combination work reliably over long trajectories, and develop a diagnostic framework built upon the group structure to audit the critic throughout training.  This blog uses mathematical reasoning as a detailed case study to walk through the training recipe. The same complete recipe has also been applied to MiniCPM5-2B, yielding clear gains across multiple domains, as shown in Figure 1. Resource availability is described below.",
+        description: "A practical recipe for scaling small LLMs to 128K long-CoT RL by pairing a learned critic with GRPO-style grouped rollouts and calibrated training data. We detail the design choices, ablations, and diagnostics that keep critic-based RL improving past the GRPO plateau and transfer the same recipe across domains.",
         section: "Posts",
         handler: () => {
           
@@ -449,6 +603,39 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/learning-local-universes/";
+          
+        },
+      },{id: "post-why-the-laws-of-physics-matter-to-kolmogorov-complexity",
+        
+          title: "Why the Laws of Physics Matter to Kolmogorov Complexity",
+        
+        description: "Kolmogorov complexity measures the information in an object by the length of the shortest program that outputs it, but that length depends on the choice of machine, and the invariance theorem only bounds this dependence up to a constant that can be arbitrarily large. This post argues that machines are physical objects, so the laws of a universe determine which machines are cheap to build, and therefore which reference machines are reasonable. Under different laws of physics, even the class of machines over which Kolmogorov complexity is defined would change, along with some of its most basic properties.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/laws-of-physics-and-kolmogorov-complexity/";
+          
+        },
+      },{id: "post-the-jungle-of-priors-in-tabular-foundation-models",
+        
+          title: "The Jungle of Priors in Tabular Foundation Models",
+        
+        description: "The post is for everyone who wants to make sense of synthetic data generators used to train tabular foundation models. Like us, if you are also struggling to compare and comprehend what goes into these prior generators, we hope that reading this will help you, just like writing it helped us get a sense of the Jungle.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/jungle-of-priors/";
+          
+        },
+      },{id: "post-impact-oriented-evaluation-of-scientific-hypothesis-generation",
+        
+          title: "Impact-Oriented Evaluation of Scientific Hypothesis Generation",
+        
+        description: "Can a judge calibrated on later citations tell which research ideas are worth pursuing before experiments begin? We tested it on proposals reconstructed from published papers and on new proposals from AI systems.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/judging-research-ideas/";
           
         },
       },{id: "post-when-an-llm-gets-it-wrong-what-actually-went-wrong-revisiting-the-imperfective-paradox-in-large-language-models",
@@ -484,6 +671,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/halpern-npe/";
           
         },
+      },{id: "post-h3-video-editing-through-qk-fusion",
+        
+          title: "H3 Video Editing through QK fusion",
+        
+        description: "In this blog I'll cover how elements of a video can be edited through QK fusion. This includes swapping/modifying characters, clothes and items.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/h3-video-editing/";
+          
+        },
       },{id: "post-guidance-is-becoming-a-cheat-code-for-llms-with-loooop",
         
           title: "Guidance is becoming a cheat code for LLMs (with Loooop)",
@@ -504,6 +702,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/glee-competition-lessons/";
+          
+        },
+      },{id: "post-why-genomics-can-39-t-do-lean-style-rlvr-and-needs-multi-fidelity-active-verification-instead",
+        
+          title: "Why Genomics Can't Do Lean-Style RLVR (and Needs Multi-Fidelity Active Verification Instead)",
+        
+        description: "Genomic sequence models achieve high correlations across genes on the human reference genome yet collapse near zero when predicting counterfactual variant effects across real people. We show why reference pretraining and confounded negative controls mask this gap, why wet-lab assays act as biased or noisy reward channels, and how multi-fidelity active verification with overoptimization guardrails can replace brute-force RL rollouts.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/genomics-active-verification/";
           
         },
       },{id: "post-why-are-ai-assisted-ml-papers-so-hard-to-follow",
@@ -537,6 +746,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/ema-in-diffusion-training/";
+          
+        },
+      },{id: "post-from-interpretability-to-explainability-the-overlooked-role-of-training",
+        
+          title: "From Interpretability to Explainability: The Overlooked Role of Training",
+        
+        description: "As deep learning models grow in scale, explainable AI (XAI) has developed various post-hoc and interpret-by-design methods, yet neither family guarantees faithful explanations. We argue that both families can be viewed through three fundamental operations, namely compression of high-dimensional representations into a manageable set of evidence, translation of that evidence into human-understandable semantics, and organization of the evidence into an account of how predictions are made. This view separates interpretability (understanding individual pieces of evidence) from explainability (understanding how that evidence is organized). It also leads to a new taxonomy, the Data-Information-Knowledge-Wisdom (DIKW) pyramid for XAI, whose missing top level is model-level wisdom. Because the organization of evidence emerges through optimization, we demonstrate a paradigm, explainability from training (EFT), which tracks how features evolve during training. It can also lead to actionable explainability, in which explanations are used to guide model improvement.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/eft/";
           
         },
       },{id: "post-the-linear-algebra-of-long-context-what-recurrent-sequence-models-remember-forget-and-overwrite",
@@ -616,6 +836,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/diffusion-toy-design/";
           
         },
+      },{id: "post-dark-intelligence-scaling-beyond-language-modeling",
+        
+          title: "Dark intelligence scaling beyond language modeling",
+        
+        description: "From a new angle, we challenge the notion that intelligence of large language models (LLMs) arises from their language modeling abilities. By a systematic meta-analysis, here we show that capable LLMs are actually not good language models at their scale. Further, we characterize quantitative scaling relationships that explain the variance in downstream task performances which their language modeling behavior alone fails to account for.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/dark-scaling/";
+          
+        },
       },{id: "post-on-curiosity-predictive-inference-and-open-ended-discovery",
         
           title: "On curiosity, predictive inference, and open-ended discovery",
@@ -636,6 +867,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/consequence-persistence/";
+          
+        },
+      },{id: "post-can-a-coding-agent-judge-its-own-patch",
+        
+          title: "Can a Coding Agent Judge Its Own Patch?",
+        
+        description: "I ran a coding agent four times on each task. At least one attempt passed on 54.2% of tasks, but on the 24 tasks where its attempts disagreed, the agent's own pick wasn't reliably better than a random one. Revisiting Huang et al. for code repair, the main lesson is about measurement: a model reviewing patches can score well across a dataset and still not be able to choose between patches for the same issue.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/coding-agent-self-judge/";
           
         },
       },{id: "post-the-calculus-of-inference-time-scaling-unifying-process-verification-group-relative-policy-optimization-grpo-and-search-based-reasoning",
@@ -660,6 +902,28 @@ ninja.data = [{
             window.location.href = "/2027/blog/beyond-surface-alignment/";
           
         },
+      },{id: "post-amplify-the-small-dampen-the-large-a-rethinking-on-adaptive-optimization",
+        
+          title: "Amplify the Small, Dampen the Large: A Rethinking on Adaptive Optimization",
+        
+        description: "In modern machine learning, gradient scales in different coordinates are often uneven, so it is hard for a single learning rate to accommodate differences in gradient scale. This blog will revisit adaptive optimization through the lens of the heuristic of amplifying small gradients and dampening large gradients. From classic adaptive optimizers to memory-efficient designs, we will explore this new lens for understanding adaptive optimizers and the intuition behind potential future designs.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/amplify-the-small-dampen-the-large/";
+          
+        },
+      },{id: "post-from-amortized-solvers-to-world-substrates-feed-forward-3d-models",
+        
+          title: "From Amortized Solvers to World Substrates: Feed-Forward 3D Models",
+        
+        description: "Feed-forward 3D networks have moved from calibrated sparse-view novel-view regressors to multi-view geometry transformers that predict cameras, depth, pointmaps, and Gaussians in a single pass. Sub-second inference alone does not produce a general 3D foundation model: current architectures still struggle with pixel-bound memory growth on long streams, conditional-mean blur under occlusion, and mismatches between rendering primitives, programmatic CAD structure, and simulation-ready meshes. Tracing feed-forward systems across geometry estimation, scene representations, programmatic reconstruction, streaming memory, 4D tracking, and robotic control shows where view-synthesis metrics miss deployment failures and how feed-forward 3D backbones are combining with generative priors.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/amortized-solvers-to-world-substrates/";
+          
+        },
       },{id: "post-aligning-vdms-and-mdms-through-maths-and-code",
         
           title: "Aligning VDMs and MDMs through Maths and Code",
@@ -671,6 +935,17 @@ ninja.data = [{
             window.location.href = "/2027/blog/aligning-vdm-and-mdm/";
           
         },
+      },{id: "post-ai-science-vs-human-science",
+        
+          title: "AI Science vs. Human Science",
+        
+        description: "I believe that the goal of science is to advance human understanding of the universe. AI can now produce results faster than humans can understand them. Science compounds through understanding, so a science that skips understanding will struggle to progress.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/ai-science-vs-human-science/";
+          
+        },
       },{id: "post-do-ai-generated-reviews-miss-obvious-red-flags",
         
           title: "Do AI-generated reviews miss obvious red flags?",
@@ -680,6 +955,39 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/ai-reviewers/";
+          
+        },
+      },{id: "post-is-holm-correction-the-new-delve-tracing-ai-influence-on-research-design-in-iclr-submissions",
+        
+          title: "Is Holm Correction the New “Delve”? Tracing AI Influence on Research Design in...",
+        
+        description: "LLMs are now involved in every stage of AI research, often supporting ideation, implementation, writing, and searching for relevant literature. Today, even a fully automated AI scientist seems only months away. But to what extent does LLM assistance shape researchers' choices? We analyzed all papers submitted to ICLR in the last 10 years and extracted the elements that make up each paper's research idea. Inspecting the toolkit AI researchers use to solve technical challenges, we find that seemingly niche statistical methods such as Holm correction spiked this year — a surge comparable to recent breakthroughs like on-policy distillation. Unlike breakthroughs, however, these techniques cannot be traced to a citation that popularized them, suggesting that LLMs have recommended them in the first place.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/ai-influence-on-iclr-submissions/";
+          
+        },
+      },{id: "post-the-age-of-understanding",
+        
+          title: "The Age of Understanding",
+        
+        description: "AI, AI safety and mech interp research have all largely given up on gaining any deep understanding of large language models and converged on optimizing benchmarks and proxy metrics. That has given us models that are more capable than anyone could have dreamed and, for now, mostly safe, but our extremely shallow understanding of them is causing a growing number of problems as they become more capable and more widely deployed. In this blogpost/essay, I argue it's time for AI research as a whole to stop chasing benchmarks and make deep understanding its main goal, which will mean changing our institutions and culture and shedding a deeply ingrained preconception: that neural networks are black boxes we can't understand.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/age-of-understanding/";
+          
+        },
+      },{id: "post-activation-plateaus-are-the-norm-and-sharpen-with-scale",
+        
+          title: "Activation Plateaus Are the Norm, and Sharpen With Scale",
+        
+        description: "We studied activation plateaus systematically rather than through individual examples. To make this possible, we introduced the transition width, a metric that summarises the shape of an interpolation curve in a single number, and used it to sweep across model vocabularies, contexts and model sizes. Empirically, we find that sharp transitions between plateaus are the norm, with broad transitions concentrated among semantically related tokens, and that transitions become sharper with model size.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/activation-plateaus/";
           
         },
       },{id: "post-show-me-the-incentive-and-i-ll-show-you-the-outcome-accuracy-is-not-automation-readiness",
@@ -724,6 +1032,17 @@ ninja.data = [{
         handler: () => {
           
             window.location.href = "/2027/blog/a-filesystem-with-history-is-a-world-model/";
+          
+        },
+      },{id: "post-a-defense-of-academic-gatekeeping",
+        
+          title: "A Defense of Academic Gatekeeping",
+        
+        description: "We rely on academic gatekeepers to help us find truth. And so the gatekeepers must innovate. We need mechanisms that check whether someone understands the work that they are submitting, hold people accountable for what they have submitted, and reward gatekeepers (reviewers, ACs, PCs) as much as authors.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/a-defense-of-academic-gatekeeping/";
           
         },
       },{id: "post-a-post-with-marimo-snippets",
