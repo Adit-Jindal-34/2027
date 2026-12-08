@@ -1,0 +1,317 @@
+<!DOCTYPE html> <html> <head> <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"> <meta charset="utf-8"> <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"> <meta http-equiv="X-UA-Compatible" content="IE=edge"> <title> Forecasting Tools Beat Language Models on Time-Series Questions | ICLR Blogposts 2027 </title> <meta name="author" content="ICLR Blog"> <meta name="description" content="A system asked a question about numbers can either read those numbers itself or hand them to a tool, and the two are rarely compared on identical inputs. We built a benchmark that gives both approaches the same prompts and scores them with the same ruler, across fourteen model configurations and three hundred real series. Routing to a forecasting tool won in every configuration, no configuration reading the numbers alone beat a baseline that simply repeats the last cycle, and most of the tool advantage turns out to be seasonality rather than reasoning."> <meta name="keywords" content="machine-learning, ml, deep-learning, reinforcement-learning, icl# add your own keywords or leave empty"> <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; font-src 'self' data: https:; media-src 'self' https:; frame-src 'self' https:; connect-src 'self' https:;"> <style>
+  :root {
+    --max-content-width: 930px;
+  }
+</style> <link rel="stylesheet" href="/2027/assets/css/tailwind.css?v=50c64c15cbb9fd1ce6056fdb8bcb4b62"> <link defer rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.2.0/css/all.min.css" integrity="sha256-MVopmdyC2tYTiJ8wlktf0uh0v4NgT+vNdyVFepi7Q0c=" crossorigin="anonymous"> <link defer rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.5/css/academicons.min.css" integrity="sha256-SzrCOBJbGVFMahewkgjwnApaV2+av1DwMAA+/QGLyZw=" crossorigin="anonymous"> <link defer rel="stylesheet" href="https://cdn.jsdelivr.net/npm/scholar-icons@1.0.3/css/scholar-icons.css" integrity="sha256-VY3hHVj/hNX3fYG6wtbA6TcKJQl7+FthzGSyIB64klY=" crossorigin="anonymous"> <link defer rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700|Roboto+Slab:100,300,400,500,700|Material+Icons&amp;display=swap"> <link defer rel="stylesheet" href="/2027/assets/css/jekyll-pygments-themes-github.css?v=591dab5a4e56573bf4ef7fd332894c99" media="" id="highlight_theme_light"> <link rel="shortcut icon" href="/2027/assets/img/iclr_favicon.ico?v=0a8a3afdb0dbe139723b24dba3052a4f"> <link rel="apple-touch-icon" href="/2027/assets/img/iclr_favicon.ico?v=0a8a3afdb0dbe139723b24dba3052a4f"> <link rel="stylesheet" href="/2027/assets/css/main.css?v=3116ba77db9ee1581d05bb3e86fbf7f1"> <link rel="canonical" href="/2027/blog/forecasting-tools-beat-language-models/"> <script src="/2027/assets/js/theme.js?v=5286c3e4c334d0ecb8fc0c40ff4fa7ec"></script> <link defer rel="stylesheet" href="/2027/assets/css/jekyll-pygments-themes-native.css?v=5847e5ed4a4568527aa6cfab446049ca" media="none" id="highlight_theme_dark"> <script>
+    initTheme();
+  </script> <link rel="stylesheet" href="/2027/assets/css/al-folio-distill.css?v=fb7196ec07cb5299d51b2cbdc69c23d7"> <script>
+  window.alFolioDistill = window.alFolioDistill || {};
+  window.alFolioDistill.templateLoader = {"url":"/2027/assets/js/distillpub/template.v2.js","integrity":"sha256-R5CDHO0C98TyAJss32l4ztqDUfAGDTtZ3Zs6qxMuJxo=","remote":false};
+</script> <script src="/2027/assets/js/distillpub/template.v2.js" integrity="sha256-R5CDHO0C98TyAJss32l4ztqDUfAGDTtZ3Zs6qxMuJxo="></script> <script src="/2027/assets/js/distillpub/transforms.v2.js" integrity="sha256-XYVZD1ZSuRCrJBEBl0nIPvWlo/u5tzmtyStFV7a/PTk="></script> </head> <body> <d-front-matter> <script async type="text/json">
+      {
+            "title": "Forecasting Tools Beat Language Models on Time-Series Questions",
+            "description": "A system asked a question about numbers can either read those numbers itself or hand them to a tool, and the two are rarely compared on identical inputs. We built a benchmark that gives both approaches the same prompts and scores them with the same ruler, across fourteen model configurations and three hundred real series. Routing to a forecasting tool won in every configuration, no configuration reading the numbers alone beat a baseline that simply repeats the last cycle, and most of the tool advantage turns out to be seasonality rather than reasoning.",
+            "published": "April 30, 2027",
+            "authors": [
+              
+              {
+                "author": "Anonymous",
+                "authorURL": "",
+                "affiliations": [
+                  {
+                    "name": "",
+                    "url": ""
+                  }
+                ]
+              }
+              
+            ],
+            "katex": {
+              "delimiters": [
+                {
+                  "left": "$",
+                  "right": "$",
+                  "display": false
+                },
+                {
+                  "left": "$$",
+                  "right": "$$",
+                  "display": true
+                }
+              ]
+            }
+          }
+    </script> </d-front-matter> <header> <nav id="navbar" class="navbar navbar-light navbar-expand-sm fixed-top" role="navigation"> <div class="container"> <a class="navbar-brand title font-weight-lighter" href="/2027/"> ICLR Blogposts 2027 </a> <button class="navbar-toggler collapsed navbar-toggler-main" type="button" data-nav-toggle="navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation"> <span class="sr-only">Toggle navigation</span> <span class="icon-bar top-bar"></span> <span class="icon-bar middle-bar"></span> <span class="icon-bar bottom-bar"></span> </button> <div class="collapse navbar-collapse navbar-collapse-main" id="navbarNav"> <ul class="navbar-nav navbar-menu-list flex-nowrap"> <li class="nav-item "> <a class="nav-link" href="/2027/about/">about </a> </li> <li class="nav-item "> <a class="nav-link" href="/2027/call/">call for blogposts </a> </li> <li class="nav-item "> <a class="nav-link" href="/2027/submitting/">submitting </a> </li> <li class="nav-item "> <a class="nav-link" href="/2027/reviewing/">reviewing </a> </li> <li class="nav-item dropdown "> <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-nav-dropdown-toggle="true" aria-haspopup="true" aria-expanded="false">past iterations </a> <div class="dropdown-menu dropdown-menu-right" aria-labelledby="navbarDropdown"> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2027/"><strong>2027</strong></a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2026/">2026</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2025/">2025</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2024/">2024</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blogposts.github.io/2023/">2023</a> <div class="dropdown-divider"></div> <a class="dropdown-item " href="https://iclr-blog-track.github.io/home/">2022</a> </div> </li> <li class="nav-item"> <button id="search-toggle" type="button" title="Search" aria-label="Open search"> <span class="nav-link">ctrl k <i class="fa-solid fa-magnifying-glass"></i></span> </button> </li> <li class="toggle-container"> <button id="light-toggle" type="button" title="Change theme" aria-label="Change color theme"> <i class="fa-half-sun-moon" id="light-toggle-system"></i> <i class="fa-solid fa-moon" id="light-toggle-dark"></i> <i class="fa-solid fa-sun" id="light-toggle-light"></i> </button> </li> </ul> </div> </div> </nav> <progress id="progress" value="0"> <div class="progress-container"> <span class="progress-bar"></span> </div> </progress> </header> <div class="post distill"> <d-title> <h1>Forecasting Tools Beat Language Models on Time-Series Questions</h1> <p>A system asked a question about numbers can either read those numbers itself or hand them to a tool, and the two are rarely compared on identical inputs. We built a benchmark that gives both approaches the same prompts and scores them with the same ruler, across fourteen model configurations and three hundred real series. Routing to a forecasting tool won in every configuration, no configuration reading the numbers alone beat a baseline that simply repeats the last cycle, and most of the tool advantage turns out to be seasonality rather than reasoning.</p> </d-title> <d-byline></d-byline> <d-article> <d-contents> <nav class="l-text figcaption"> <h3>Contents</h3> <div> <a href="#two-ways-to-answer-a-question-about-numbers">Two ways to answer a question about numbers</a> </div> <div> <a href="#how-the-benchmark-works">How the benchmark works</a> </div> <ul> <li> <a href="#keeping-the-comparison-fair">Keeping the comparison fair</a> </li> <li> <a href="#which-questions-can-settle-anything">Which questions can settle anything</a> </li> <li> <a href="#the-four-setups">The four setups</a> </li> </ul> <div> <a href="#experimental-setup">Experimental setup</a> </div> <div> <a href="#results">Results</a> </div> <ul> <li> <a href="#no-configuration-reached-the-naive-baseline">No configuration reached the naive baseline</a> </li> <li> <a href="#the-advantage-is-repetition">The advantage is repetition</a> </li> <li> <a href="#is-this-just-chronos-or-do-classical-forecasters-win-too">Is this just Chronos, or do classical forecasters win too?</a> </li> <li> <a href="#the-statistics-block-helps-on-description-and-hurts-on-forecasting">The statistics block helps on description and hurts on forecasting</a> </li> </ul> <div> <a href="#limitations">Limitations</a> </div> <div> <a href="#conclusion">Conclusion</a> </div> <div> <a href="#reproducibility">Reproducibility</a> </div> </nav> </d-contents> <h2 id="two-ways-to-answer-a-question-about-numbers">Two ways to answer a question about numbers</h2> <p>A Qwen2.5 32B model was given a series of 128 numbers with a pattern that repeats every 24 steps. It looked at the last few values, saw them falling, and predicted that the next ones would keep falling. The series actually rose. It scored 0.179. The same question handed to a small forecasting tool scored 0.631.</p> <p>That gap is what this post is about. When a system has to work with numerical data there are broadly two designs. The numbers can be placed in the prompt and the language model handles them. Or the model can be given a set of tools and left to decide which one to call. In both cases the input is identical: one series of numbers and one question in plain English. The output is either the next few values, or an answer such as whether the series is rising, falling or flat. Surprisingly few studies compare the two on the same inputs, and time series are a good place to look.</p> <p>In the 2018 M4 competition <d-cite key="makridakis2020m4"></d-cite> six purely machine-learning entries were submitted and none beat the simple statistical methods; only one beat the most basic benchmark. Two years later, in M5 <d-cite key="makridakis2022m5"></d-cite>, every top solution was machine learning. It is tempting to read that as two years of algorithmic progress, but the larger reason is that the M5 series all came from a single retailer, so they were related to one another and one model could learn across all of them.</p> <p>In 2023, Gruver and colleagues <d-cite key="gruver2023llmtime"></d-cite> showed that general-purpose models could forecast well when a series is fed in as a sequence of numbers; language models favour simple repetitive patterns, and so do most time series. In 2024, Tan and colleagues <d-cite key="tan2024useful"></d-cite> asked a different question: what happens if the language model inside a forecasting system is removed and replaced with a simple attention layer? Accuracy improved in most cases, at much lower cost.</p> <p>The two studies do not test the same thing. One puts numbers in a prompt; the other removes a model from inside a forecasting system. But both lead to the same question, which is the one we set out to answer: when a system has to work with numbers, should it be given a tool, or should it reason over the numbers itself?</p> <h2 id="how-the-benchmark-works">How the benchmark works</h2> <h3 id="keeping-the-comparison-fair">Keeping the comparison fair</h3> <p>Comparisons are only worth drawing if they are fair. Language models can pick up on the shape of a question asked repeatedly and answer from that shape rather than from the data, and an answer can <a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/ts-arch-bench-c3/tests/test_leakage.py">leak into a prompt</a> by accident. Both have to be prevented.</p> <p>Each question phrasing was therefore drawn from a <a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/ts-arch-bench-c3/src/samples.py">pool of 100 different templates</a>, so the same task is never worded the same way twice. The part that defines the task, such as counting abrupt changes, is held constant, so the question type does not drift while the wording does.</p> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig01-pipeline-480.webp 480w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig01-pipeline-800.webp 800w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig01-pipeline-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig01-pipeline.gif" class="img-fluid" width="100%" height="auto" loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <div class="caption"> Figure 1. Every number in this post comes from this path, repeated for each item: the series is built, the four setups answer, and 100 questions are combined into one score. </div> <h3 id="which-questions-can-settle-anything">Which questions can settle anything</h3> <p>There are nine question types in total. Six of them cannot settle the comparison, because a tool computes them exactly and the contest is decided before it starts. Counting spikes gives a model accuracy of 0.030 and computing a mean gives 0.897, while the tool scores 1.000 on both. For those question types the answer is not interesting: use the tool.</p> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/table01-question-types-480.webp 480w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/table01-question-types-800.webp 800w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/table01-question-types-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/table01-question-types.png" class="img-fluid" width="100%" height="auto" loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <div class="caption"> Table 1. Only three of the nine question types can support a conclusion. The six arithmetic types are excluded because a tool computes them exactly. </div> <h3 id="the-four-setups">The four setups</h3> <p>The <a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/ts-arch-bench-c3/systems/bare_llm.py">four setups</a> differ from one another by one thing at a time, which is what makes it possible to attribute an error to a particular part of the design.</p> <p>The third setup combines a model, a statistics block and tools. An error there could come from either the statistics or the tool call, so the second setup exists to separate the two: it gives the model the statistics block without the <a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/ts-arch-bench-c3/systems/harness_tsfm.py">tools</a>. In the fourth setup the model is told which tool to use, alongside the tools themselves, to measure how much of the remaining error is bad tool choice.</p> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig02-setups-480.webp 480w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig02-setups-800.webp 800w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig02-setups-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig02-setups.jpg" class="img-fluid" width="100%" height="auto" loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <div class="caption"> Figure 2. The answer is removed before any setup sees the item, and a test fails the build if any file on the far side so much as mentions it. The four setups then receive identical information and are scored by the same ruler, so any difference between them comes from the design. </div> <h2 id="experimental-setup">Experimental setup</h2> <p>Two kinds of data were used. The first is a synthetic pool generated from known formulas, such as a cycle that repeats at a fixed period or a fixed number of spikes. Because the generating process is known, the answers to questions about seasonality and repetition are known exactly. The second is 300 real series drawn from four public archives in the Monash collection <d-cite key="godahewa2021monash"></d-cite>: weather stations, freeway sensors, daily cash withdrawals and monthly economic indicators.</p> <p>The synthetic pool was tested on all nine question types. The real series support only forecasting questions, posed by hiding the last values and asking the system to predict them. Questions about repetition cannot be asked of real data, because there is no ground-truth answer key for them.</p> <p>Fourteen model configurations were tested:</p> <ul> <li>Seven sizes of Qwen2.5</li> <li>Phi-4</li> <li>Mistral-Small-3.2</li> <li>OLMo-2-32B</li> <li>Granite-3.3-8B</li> <li>gpt-oss-20b</li> <li>gpt-oss-120b, at two reasoning settings</li> </ul> <p>Chronos-T5-small <d-cite key="ansari2024chronos"></d-cite> served as the forecasting tool. Descriptive questions were answered by the model given a <a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/ts-arch-bench-c3/systems/tools.py">statistics block</a> as input, and arithmetic questions were computed with exact mathematical functions. Serving used paged attention <d-cite key="kwon2023pagedattention"></d-cite>, and the statistical baselines were computed with StatsForecast <d-cite key="garza2022statsforecast"></d-cite>.</p> <p>Forecasts are <a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/ts-arch-bench-c3/evaluation/metrics.py">scored</a> as</p> \[\text{score} = \frac{1}{1 + \text{MASE}}\] <p>where <a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/ts-arch-bench-c3/evaluation/metrics.py">MASE</a> is the mean absolute scaled error <d-cite key="hyndman2006another"></d-cite>: the average error of the forecast divided by the average error of a naive baseline.</p> <p><a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/ts-arch-bench-c3/runners/_c2.py">Four naive baselines</a> were computed for every item:</p> <ul> <li>Repeat the last value</li> <li>Use the mean of the previous window</li> <li>Repeat the last full cycle</li> <li>Give the same answer to every question</li> </ul> <p>Repeating the last full cycle comes in two forms, and the difference matters later: told the true period it scores 0.5127 on the synthetic pool, and left to estimate the period from the data it scores 0.4966. The first is the strongest of the four and is the bar every configuration below is measured against.</p> <p>Evaluation criteria are sometimes adjusted until results look good, which makes comparisons meaningless. To prevent that, the comparisons and the question types that could support a conclusion were fixed in a <a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/ts-arch-bench-c3/PREREGISTRATION.md">pre-registration</a> written before any model was run. Multiple comparisons are corrected with the Holm procedure <d-cite key="holm1979simple"></d-cite>, which adjusts the threshold by p-value rank rather than holding a fixed threshold and inflating the false-positive rate. All experiments run at temperature zero with a fixed prompt format and a fixed seed. Confidence intervals come from bootstrap resampling over questions.</p> <h2 id="results">Results</h2> <h3 id="no-configuration-reached-the-naive-baseline">No configuration reached the naive baseline</h3> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig03-cross-model-480.webp 480w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig03-cross-model-800.webp 800w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig03-cross-model-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig03-cross-model.jpg" class="img-fluid" width="100%" height="auto" loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <div class="caption"> Figure 3. No configuration reached the naive baseline alone. Routing to the tool cleared it in 13 of 14. </div> <p>Every configuration reading the numbers itself scored below the naive baseline, though with one qualification worth stating: at the top of the ladder Qwen2.5 72B falls short by only 0.019 against the seasonal naive that has to estimate the period, and that shortfall is not statistically distinguishable from zero (p = 0.41). It is the one configuration of the fourteen that the data cannot place below the baseline. Every other one is below it decisively.</p> <p>At first the overall picture looks alarming. Part of it is formatting: a series can be given as comma-separated values in the prompt, or with the decimal point removed and the digits separated, and the choice affects the result, as Gruver and colleagues <d-cite key="gruver2023llmtime"></d-cite> also found. We used the first form. Under it, the effect is real and not subtle: these models do not inherently understand numbers presented this way.</p> <p>Given tools, 13 of 14 configurations selected the correct forecasting tool and reached 0.5491, comfortably above the 0.5127 baseline. The exception was Qwen2.5 0.5B, which picks the right tool only 74 per cent of the time against at least 99 per cent for every other configuration. Telling the larger models which tool to use changes nothing, because they already choose correctly.</p> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig04-worked-example-480.webp 480w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig04-worked-example-800.webp 800w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig04-worked-example-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig04-worked-example.png" class="img-fluid" width="100%" height="auto" loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <div class="caption"> Figure 4. The model continues the dip. The tool continues the cycle. </div> <p>Figure 4 shows a single item for Qwen2.5 32B. The model never identified the repeating cycle, even with the whole series in front of it. It read the slope of the last few values and extended it as a roughly constant difference. The series repeats every 24 steps and the model was given 128 values, which is more than five full cycles.</p> <p>Qwen2.5 3B underperforms the rest of its family for a specific reason. A forecast can be wrong in shape or in offset. Its shape error is in line with the rest of the ladder, so it recognises the pattern; its offset error is large, so it places that pattern at the wrong level.</p> <p>The gpt-oss 120b configuration at high reasoning effort scored 0.248. A large model below smaller ones looks wrong, but this is not a forecasting failure. The scoring gives zero when no answer is produced or the answer cannot be parsed, which keeps the system honest about unusable output. This configuration failed to answer 51 per cent of forecasting questions because it hit the token limit, against 12 per cent for gpt-oss 20b and 1 per cent at the medium setting. It did not forecast badly; it ran out of room to finish.</p> <p>Phi-4 was unusual in giving an explanation before its answer. An early version of the parser picked up negative numbers out of that explanation, scoring it at 0.085. Correcting the parser to read only the predicted values lifted it to 0.364.</p> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/table02-parser-fix-480.webp 480w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/table02-parser-fix-800.webp 800w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/table02-parser-fix-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/table02-parser-fix.png" class="img-fluid" width="100%" height="auto" loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <div class="caption"> Table 2. Fixing the parser changed one configuration and left the rest alone. Phi-4 gained 0.279 and moved from the weakest configuration to the middle of the range, while every other configuration moved by less than 0.02. </div> <h3 id="the-advantage-is-repetition">The advantage is repetition</h3> <p>Synthetic data is the first thing to question, so the forecasting test was repeated on 300 real series with Qwen2.5 32B, predicting the next 24 values. The baseline stays the same, repeating the last full cycle, with the cycle length known, which makes it a strict comparison. On real data that baseline scores 0.5688, well above the 0.5127 it reaches on synthetic data, because real series repeat more strongly.</p> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig05-real-data-480.webp 480w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig05-real-data-800.webp 800w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig05-real-data-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig05-real-data.jpg" class="img-fluid" width="100%" height="auto" loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <div class="caption"> Figure 5. Only the tool setup clears the naive baseline, at every history length. The model alone never reaches it and the statistics block makes it worse. Telling the model which tool to use changes nothing, which is why the ring sits on the triangle throughout. </div> <p>Predicting the next 8 values instead of 24 gives the tool a lead of 0.1139 over the model alone, so the result does not depend on the horizon.</p> <p>We expected more history to widen the gap. Going from 32 to 512 points moved it by 0.0185, just under the 0.02 threshold fixed in advance, so on this test the effect is not detectable.</p> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/table03-history-length-480.webp 480w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/table03-history-length-800.webp 800w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/table03-history-length-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/table03-history-length.png" class="img-fluid" width="100%" height="auto" loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <div class="caption"> Table 3. The prediction that more history would widen the gap failed on the pre-registered test. The two datasets give almost the same effect, +0.0227 and +0.0185, but only the generated one clears the 0.02 threshold fixed in advance. </div> <p>Because Chronos is pretrained, contamination is a real worry: if some of the real series were in its training data the comparison would be worthless. A second set was built from two archives Chronos was trained on. The tool scored 0.6484 there against 0.6385 on the clean series, a difference small enough to rule out answering from memorisation.</p> <p>The combined result averages over series of different character. Of the 300 series, 10 were irregular. Traffic and weather data are mostly regular; economic data varies far more. An average cannot show how the tool behaves on each kind, so a balanced set of 240 real series was built, 120 strongly repeating and 120 weakly repeating, along with a weather archive that offers a stricter test through its larger share of weakly repeating series.</p> <p>The split is not a judgement call. Each series carries a seasonal strength: the autocorrelation of its detrended history at the period the source archive declares. The cuts were fixed in the pre-registration at 0.30 and 0.60, so weakly repeating means a strength at or below 0.30 and strongly repeating means 0.60 or above.</p> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig06-strata-480.webp 480w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig06-strata-800.webp 800w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig06-strata-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig06-strata.jpg" class="img-fluid" width="100%" height="auto" loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <div class="caption"> Figure 6. The tool advantage is three to four times larger on strongly repeating series than on weakly repeating ones, +0.167 against +0.047 on a balanced set of 240 series. The comparison inside a single archive points the same way, +0.088 against +0.037. </div> <p>This is the central result. The tool advantage is largest on strongly repeating series, because the tool carries a model of repetition and the language model does not. Most real series repeat, which is why the tool wins on the combined set. It also explains the distance from Gruver and colleagues <d-cite key="gruver2023llmtime"></d-cite>: their digits are separated and the decimal point dropped, while ours are not, so our models must tokenise the digits themselves and lose accuracy doing it.</p> <h3 id="is-this-just-chronos-or-do-classical-forecasters-win-too">Is this just Chronos, or do classical forecasters win too?</h3> <p>A fair objection is that all of this says more about Chronos than about tools in general. So three classical forecasters were run on the same 300 Monash series: AutoETS, AutoTheta and AutoARIMA, from StatsForecast v2.0.0 <d-cite key="garza2022statsforecast"></d-cite>. None of them is a neural network and all three run on a CPU.</p> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig07-classical-forecasters-480.webp 480w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig07-classical-forecasters-800.webp 800w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig07-classical-forecasters-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig07-classical-forecasters.png" class="img-fluid" width="100%" height="auto" loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <div class="caption"> Figure 7. Classical CPU forecasters against Chronos-T5-small and the model reading the numbers itself. (A) On 300 Monash series at 512 history points, every external forecaster beats the standalone model by more than +0.11. (B) On the balanced 240-series split at 128 points, Chronos leads all three classical baselines on irregular series. </div> <p>All three beat Qwen2.5 32B reading the numbers itself, by +0.1150 to +0.1647, and Chronos-T5-small still led the field at 0.6385. So the finding is not about one particular tool. Handing the numbers to any dedicated forecaster, neural or classical, beats asking the model to read them.</p> <p>On the balanced 240-series split at 128 points the picture is more textured. On repeating series AutoTheta and AutoARIMA come close to Chronos, at 0.5976 and 0.5840 against 0.6076. On irregular series Chronos keeps a clearer lead, 0.6956 against 0.6488 to 0.6525 for the classical methods. Measured against the naive baseline that has to infer the season, which scores 0.6749 on irregular series, Chronos’s edge there is not distinguishable from zero. Against the naive baseline that is told the season it gains +0.0655, with a 95% confidence interval of +0.0459 to +0.0872.</p> <p>The useful reading is that the choice of forecaster matters much less than the decision to use one at all.</p> <h3 id="the-statistics-block-helps-on-description-and-hurts-on-forecasting">The statistics block helps on description and hurts on forecasting</h3> <p>Forecasting is not the only question type. Descriptive questions ask the system to characterise the trend. Earlier work has scored these by exact keyword matching, which punishes a correct answer worded differently, so here the model chooses from a fixed set of options instead.</p> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig08-descriptive-480.webp 480w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig08-descriptive-800.webp 800w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig08-descriptive-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig08-descriptive.jpg" class="img-fluid" width="100%" height="auto" loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <div class="caption"> Figure 8. Tools help on trend description for ten of the fourteen configurations. On event explanation most sit near zero, and three are clearly harmed: Qwen2.5 72B at -0.240, Qwen2.5 0.5B at -0.135 and Qwen2.5 32B at -0.105. </div> <p>On trend description the statistics block is better in 12 of 14 configurations. Against it, model plus tools loses 0.043 on average, and for 8 of 14 the difference is under 0.02, which is too small to separate them. On event explanation the statistics block is worse than the model alone by 0.002 and tool selection is worse than the statistics block by 0.019, so all three are effectively tied.</p> <p>On real series the statistics block is actively harmful, and more so with more history: -0.0038 at 32 points, -0.0528 at 512.</p> <figure> <picture> <source class="responsive-img-srcset" srcset="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig09-evidence-trap-480.webp 480w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig09-evidence-trap-800.webp 800w,/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig09-evidence-trap-1400.webp 1400w," type="image/webp" sizes="95vw"></source> <img src="/2027/assets/img/2027-04-30-forecasting-tools-beat-language-models/fig09-evidence-trap.jpg" class="img-fluid" width="100%" height="auto" loading="lazy" onerror="this.onerror=null; document.querySelectorAll('.responsive-img-srcset').forEach(function (n) { n.remove(); });"> </picture> </figure> <div class="caption"> Figure 9. One field in the tool output causes the failure. The biggest one-step jump is largest for spikes rather than for abrupt changes, so a model leaning on it answers abrupt change on 97 of 100 questions when the true share is 31. The same model reading the series alone answers it 48 times. </div> <p>Figure 9 is the clearest failure in the study. A set of 100 series was split into three classes: no event, abrupt change, and spikes. Given the statistics block, Qwen2.5 72B answered abrupt change on 97 of 100 questions. Reading the series alone it answered that 48 times, and the true share is 31. The cause is a single field: the largest one-step jump is in fact largest for spikes, not for abrupt changes, so a model leaning on that field is reliably misled. More evidence made the answer worse.</p> <h2 id="limitations">Limitations</h2> <p>The prediction that more history would widen the model-tool gap was not confirmed. Going from 32 to 512 points moved it by 0.0185, just under the 0.02 cut-off fixed in advance, and the confidence interval includes zero. If there is an effect, this test cannot detect it.</p> <p>Descriptive questions cannot be tested on real series. Deciding whether a real series is seasonal requires computing statistics, which is exactly what the tool does, so the answer key and the tool would be reading the same evidence.</p> <p>Number formatting matters and we tested one choice. Separating digits and dropping the decimal point is a common alternative that we did not evaluate, and it is the most likely reason our models look weaker than in earlier work.</p> <p>Finally, the ordering across model sizes is established on synthetic data; the largest configurations have not all been run on real series.</p> <h2 id="conclusion">Conclusion</h2> <p>Handing numbers to an external tool beat having the language model read them, in every configuration tested. No configuration reading the numbers alone matched a baseline that just repeats the previous cycle. Scale helps, but it only narrows the gap rather than closing it: measured against the estimating seasonal naive, the shortfall falls from 0.161 at 0.5B to 0.019 at 72B, and only at 72B does it stop being statistically distinguishable from the baseline.</p> <p>Most of the advantage is seasonality. On strongly repeating series the tool wins by a wide margin; on irregular series the gap narrows to roughly a third of that. Anyone choosing between these designs should look first at how much their data repeats, because that, more than model size, decides how much a tool buys them.</p> <p>Giving a model more analysis is not automatically an improvement. The statistics block helped on trend description and hurt forecasting at every history length, and in the worst case one misleading field pushed the largest model to the same wrong answer on nearly every question.</p> <p>These results are tied to one way of putting numbers into a prompt. That choice is known to matter, and a different one may well move the model numbers.</p> <h2 id="reproducibility">Reproducibility</h2> <p>Everything is in an <a href="https://anonymous.4open.science/r/ts-arch-bench-59D7">anonymized mirror</a> of the project repository: both experiment cycles, the pre-registration written before any model was run, and the scripts behind every figure and table in this post. Names, usernames, the compute cluster and the institution are redacted throughout.</p> <table> <thead> <tr> <th>What</th> <th>Where</th> </tr> </thead> <tbody> <tr> <td>Leakage test that fails the build</td> <td><a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/ts-arch-bench-c3/tests/test_leakage.py"><code class="language-plaintext highlighter-rouge">tests/test_leakage.py</code></a></td> </tr> <tr> <td>Pool of 100 question phrasings</td> <td> <a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/ts-arch-bench-c3/src/samples.py"><code class="language-plaintext highlighter-rouge">src/samples.py</code></a>, lines 133-141</td> </tr> <tr> <td>The four setups</td> <td> <a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/ts-arch-bench-c3/systems/bare_llm.py"><code class="language-plaintext highlighter-rouge">systems/bare_llm.py</code></a>, lines 42-92</td> </tr> <tr> <td>Tool harness and tool choice</td> <td> <a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/ts-arch-bench-c3/systems/harness_tsfm.py"><code class="language-plaintext highlighter-rouge">systems/harness_tsfm.py</code></a>, lines 52-161</td> </tr> <tr> <td>The statistics block</td> <td> <a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/ts-arch-bench-c3/systems/tools.py"><code class="language-plaintext highlighter-rouge">systems/tools.py</code></a>, lines 183-251</td> </tr> <tr> <td>Scoring and MASE</td> <td> <a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/ts-arch-bench-c3/evaluation/metrics.py"><code class="language-plaintext highlighter-rouge">evaluation/metrics.py</code></a>, lines 100-113 and 155-161</td> </tr> <tr> <td>The four naive baselines</td> <td> <a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/ts-arch-bench-c3/runners/_c2.py"><code class="language-plaintext highlighter-rouge">runners/_c2.py</code></a>, lines 114-146</td> </tr> <tr> <td>Pre-registration</td> <td><a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/ts-arch-bench-c3/PREREGISTRATION.md"><code class="language-plaintext highlighter-rouge">PREREGISTRATION.md</code></a></td> </tr> </tbody> </table> <p>The figures are generated by <a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/blog/make_figures.py"><code class="language-plaintext highlighter-rouge">blog/make_figures.py</code></a>: Figure 2 at lines 176-234, Figure 3 at 122-175, Figure 4 at 351-414, Figure 5 at 235-304, Figure 6 at 305-350, Figure 8 at 415-458 and Figure 9 at 459-522. The tables come from <a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/blog/make_table_fig.py"><code class="language-plaintext highlighter-rouge">blog/make_table_fig.py</code></a>, Table 1 at lines 78-93, Table 2 at 108-122 and Table 3 at 133-145, and the opening animation from <a href="https://anonymous.4open.science/r/ts-arch-bench-59D7/blog/make_animation.py"><code class="language-plaintext highlighter-rouge">blog/make_animation.py</code></a>.</p> </d-article> <d-appendix> <d-footnote-list></d-footnote-list> <d-citation-list></d-citation-list> </d-appendix> <d-bibliography src="/2027/assets/bibliography/2027-04-30-forecasting-tools-beat-language-models.bib"></d-bibliography> <d-article> <h2 class="text-3xl font-semibold mb-4 mt-12">Enjoy Reading This Article?</h2> <p class="mb-2">Here are some more articles you might like to read next:</p> <ul class="list-disc pl-7 my-3 space-y-2 marker:text-[var(--global-theme-color)]"> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/distill-example/">Sample Blog Post</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/marimo/">a post with marimo snippets</a> </li> <li class="leading-relaxed"> <a class="underline decoration-1 hover:text-[var(--global-hover-color)]" href="/2027/blog/rtl/">یک نوشتهٔ راست‌چین</a> </li> </ul> <br> <br> </d-article> </div> <footer class="sticky-bottom mt-5" role="contentinfo"> <div class="container"> © Copyright 2026 ICLR Blog. Powered by <a href="https://jekyllrb.com/" target="_blank">Jekyll</a> with <a href="https://github.com/alshedivat/al-folio">al-folio</a> theme. Hosted by <a href="https://pages.github.com/" target="_blank">GitHub Pages</a>. Photos from <a href="https://unsplash.com" target="_blank">Unsplash</a>. </div> </footer> <script>
+  window.alFolio = {
+    compatBootstrap: false
+  };
+</script> <script src="/2027/assets/js/nav-toggle.js?v=141bd79a73ebc0f0b6ea58e440ae79fc"></script> <script src="/2027/assets/js/distillpub/overrides.js"></script> <script defer type="text/javascript" id="MathJax-script" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js" integrity="sha256-MASABpB4tYktI2Oitl4t+78w/lyA+D7b/s9GEP0JOGI=" crossorigin="anonymous"></script> <script src="/2027/assets/al_math/js/mathjax-setup.js"></script> <script src="/2027/assets/js/tooltips-setup.js?v=fe487e99db6c43751e6e7bdb2d6a0611"></script> <script src="/2027/assets/js/no_defer.js?v=53b1b1a645525975c963ce8bf8bfefcf"></script> <script defer src="/2027/assets/js/common.js?v=87baac90f765f2f3362dcf6aaf312a8a"></script> <script defer src="/2027/assets/js/copy_code.js?v=c8a01c11a92744d44b093fc3bda915df" type="text/javascript"></script> <script defer src="/2027/assets/js/jupyter_new_tab.js?v=896d254890d9b47f0281f63bfccf0dee"></script> <script defer src="https://cdn.jsdelivr.net/npm/medium-zoom@1.1.0/dist/medium-zoom.min.js" integrity="sha256-ZgMyDAIYDYGxbcpJcfUnYwNevG/xi9OHKaR/8GK+jWc=" crossorigin="anonymous"></script> <script defer src="/2027/assets/al_img_tools/js/zoom.js"></script> <script defer src="/2027/assets/js/progress-bar.js?v=499464c5c63ced6cf7ad62509f1e2610" type="text/javascript"></script> <script src="https://cdn.jsdelivr.net/npm/vanilla-back-to-top@7.2.1/dist/vanilla-back-to-top.min.js" integrity="sha256-uMJJ3EoTyfRBoTbR+lrfu1uRQ87RZG8AR3cVNuQVeFg=" crossorigin="anonymous"></script> <script>
+    addBackToTop();
+  </script> <script type="module" src="/2027/assets/al_search/js/search/ninja-keys.min.js"></script> <ninja-keys hidebreadcrumbs noautoloadmdicons placeholder="Type to start searching"></ninja-keys> <script src="/2027/assets/al_search/js/search-setup.js"></script> <script>
+// get the ninja-keys element
+const ninja = document.querySelector('ninja-keys');
+
+// add the home and posts menu items
+ninja.data = [{
+    id: "nav-home",
+    title: "home",
+    section: "Navigation",
+    handler: () => {
+      window.location.href = "/2027/";
+    },
+  },{id: "nav-about",
+          title: "about",
+          description: "",
+          section: "Navigation",
+          handler: () => {
+            window.location.href = "/2027/about/";
+          },
+        },{id: "nav-call-for-blogposts",
+          title: "call for blogposts",
+          description: "",
+          section: "Navigation",
+          handler: () => {
+            window.location.href = "/2027/call/";
+          },
+        },{id: "nav-submitting",
+          title: "submitting",
+          description: "",
+          section: "Navigation",
+          handler: () => {
+            window.location.href = "/2027/submitting/";
+          },
+        },{id: "nav-reviewing",
+          title: "reviewing",
+          description: "",
+          section: "Navigation",
+          handler: () => {
+            window.location.href = "/2027/reviewing/";
+          },
+        },{id: "dropdown-lt-strong-gt-2027-lt-strong-gt",
+              title: "<strong>2027</strong>",
+              description: "",
+              section: "Dropdown",
+              handler: () => {
+                window.location.href = "https://iclr-blogposts.github.io/2027/";
+              },
+            },{id: "dropdown-2026",
+              title: "2026",
+              description: "",
+              section: "Dropdown",
+              handler: () => {
+                window.location.href = "https://iclr-blogposts.github.io/2026/";
+              },
+            },{id: "dropdown-2025",
+              title: "2025",
+              description: "",
+              section: "Dropdown",
+              handler: () => {
+                window.location.href = "https://iclr-blogposts.github.io/2025/";
+              },
+            },{id: "dropdown-2024",
+              title: "2024",
+              description: "",
+              section: "Dropdown",
+              handler: () => {
+                window.location.href = "https://iclr-blogposts.github.io/2024/";
+              },
+            },{id: "dropdown-2023",
+              title: "2023",
+              description: "",
+              section: "Dropdown",
+              handler: () => {
+                window.location.href = "https://iclr-blogposts.github.io/2023/";
+              },
+            },{id: "dropdown-2022",
+              title: "2022",
+              description: "",
+              section: "Dropdown",
+              handler: () => {
+                window.location.href = "https://iclr-blog-track.github.io/home/";
+              },
+            },{id: "post-forecasting-tools-beat-language-models-on-time-series-questions",
+        
+          title: "Forecasting Tools Beat Language Models on Time-Series Questions",
+        
+        description: "A system asked a question about numbers can either read those numbers itself or hand them to a tool, and the two are rarely compared on identical inputs. We built a benchmark that gives both approaches the same prompts and scores them with the same ruler, across fourteen model configurations and three hundred real series. Routing to a forecasting tool won in every configuration, no configuration reading the numbers alone beat a baseline that simply repeats the last cycle, and most of the tool advantage turns out to be seasonality rather than reasoning.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/forecasting-tools-beat-language-models/";
+          
+        },
+      },{id: "post-sample-blog-post",
+        
+          title: "Sample Blog Post",
+        
+        description: "Your blog post's abstract. Please add your abstract or summary here and not in the main body of your text. Do not include math/latex or hyperlinks.",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/distill-example/";
+          
+        },
+      },{id: "post-a-post-with-marimo-snippets",
+        
+          title: "a post with marimo snippets",
+        
+        description: "running Python in the browser with marimo",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/marimo/";
+          
+        },
+      },{id: "post-یک-نوشتهٔ-راست-چین",
+        
+          title: "یک نوشتهٔ راست‌چین",
+        
+        description: "نمونه‌ای از پشتیبانی زبان‌های راست‌چین",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/2027/blog/rtl/";
+          
+        },
+      },{id: "books-the-godfather",
+          title: 'The Godfather',
+          description: "",
+          section: "Books",handler: () => {
+              window.location.href = "/2027/books/the_godfather/";
+            },},{id: "news-a-simple-inline-announcement",
+          title: 'A simple inline announcement.',
+          description: "",
+          section: "News",},{id: "news-a-long-announcement-with-details",
+          title: 'A long announcement with details',
+          description: "",
+          section: "News",handler: () => {
+              window.location.href = "/2027/news/announcement_2/";
+            },},{id: "news-a-simple-inline-announcement-with-markdown-emoji-sparkles-smile",
+          title: 'A simple inline announcement with Markdown emoji! <img class="emoji" title=":sparkles:" alt=":sparkles:" src="https://github.githubassets.com/images/icons/emoji/unicode/2728.png" height="20" width="20"> <img class="emoji" title=":smile:" alt=":smile:" src="https://github.githubassets.com/images/icons/emoji/unicode/1f604.png" height="20" width="20">',
+          description: "",
+          section: "News",},{id: "projects-project-1",
+          title: 'project 1',
+          description: "with background image",
+          section: "Projects",handler: () => {
+              window.location.href = "/2027/projects/1_project/";
+            },},{id: "projects-project-2",
+          title: 'project 2',
+          description: "a project with a background image and giscus comments",
+          section: "Projects",handler: () => {
+              window.location.href = "/2027/projects/2_project/";
+            },},{id: "projects-project-3-with-very-long-name",
+          title: 'project 3 with very long name',
+          description: "a project that redirects to another website",
+          section: "Projects",handler: () => {
+              window.location.href = "/2027/projects/3_project/";
+            },},{id: "projects-project-4",
+          title: 'project 4',
+          description: "another without an image",
+          section: "Projects",handler: () => {
+              window.location.href = "/2027/projects/4_project/";
+            },},{id: "projects-project-5",
+          title: 'project 5',
+          description: "a project with a background image",
+          section: "Projects",handler: () => {
+              window.location.href = "/2027/projects/5_project/";
+            },},{id: "projects-project-6",
+          title: 'project 6',
+          description: "a project with no image",
+          section: "Projects",handler: () => {
+              window.location.href = "/2027/projects/6_project/";
+            },},{id: "projects-project-7",
+          title: 'project 7',
+          description: "with background image",
+          section: "Projects",handler: () => {
+              window.location.href = "/2027/projects/7_project/";
+            },},{id: "projects-project-8",
+          title: 'project 8',
+          description: "an other project with a background image and giscus comments",
+          section: "Projects",handler: () => {
+              window.location.href = "/2027/projects/8_project/";
+            },},{id: "projects-project-9",
+          title: 'project 9',
+          description: "another project with an image 🎉",
+          section: "Projects",handler: () => {
+              window.location.href = "/2027/projects/9_project/";
+            },},{id: "teachings-data-science-fundamentals",
+          title: 'Data Science Fundamentals',
+          description: "This course covers the foundational aspects of data science, including data collection, cleaning, analysis, and visualization. Students will learn practical skills for working with real-world datasets.",
+          section: "Teachings",handler: () => {
+              window.location.href = "/2027/teachings/data-science-fundamentals/";
+            },},{id: "teachings-introduction-to-machine-learning",
+          title: 'Introduction to Machine Learning',
+          description: "This course provides an introduction to machine learning concepts, algorithms, and applications. Students will learn about supervised and unsupervised learning, model evaluation, and practical implementations.",
+          section: "Teachings",handler: () => {
+              window.location.href = "/2027/teachings/introduction-to-machine-learning/";
+            },},{
+        id: 'social-cv',
+        title: 'CV',
+        section: 'Socials',
+        handler: () => {
+          window.open("/2027/assets/pdf/example_pdf.pdf", "_blank");
+        },
+      },{
+        id: 'social-email',
+        title: 'email',
+        section: 'Socials',
+        handler: () => {
+          window.open("mailto:%79%6F%75@%65%78%61%6D%70%6C%65.%63%6F%6D", "_blank");
+        },
+      },{
+        id: 'social-inspire',
+        title: 'Inspire HEP',
+        section: 'Socials',
+        handler: () => {
+          window.open("https://inspirehep.net/authors/1010907", "_blank");
+        },
+      },{
+        id: 'social-rss',
+        title: 'RSS Feed',
+        section: 'Socials',
+        handler: () => {
+          window.open("/2027/feed.xml", "_blank");
+        },
+      },{
+        id: 'social-scholar',
+        title: 'Google Scholar',
+        section: 'Socials',
+        handler: () => {
+          window.open("https://scholar.google.com/citations?user=qc6CJjYAAAAJ", "_blank");
+        },
+      },{
+        id: 'social-custom_social',
+        title: 'Custom_social',
+        section: 'Socials',
+        handler: () => {
+          window.open("https://www.alberteinstein.com/", "_blank");
+        },
+      },{
+      id: 'light-theme',
+      title: 'Change theme to light',
+      description: 'Change the theme of the site to Light',
+      section: 'Theme',
+      handler: () => {
+        setThemeSetting("light");
+      },
+    },
+    {
+      id: 'dark-theme',
+      title: 'Change theme to dark',
+      description: 'Change the theme of the site to Dark',
+      section: 'Theme',
+      handler: () => {
+        setThemeSetting("dark");
+      },
+    },
+    {
+      id: 'system-theme',
+      title: 'Use system default theme',
+      description: 'Change the theme of the site to System Default',
+      section: 'Theme',
+      handler: () => {
+        setThemeSetting("system");
+      },
+    },];
+
+</script> <script src="/2027/assets/al_search/js/shortcut-key.js"></script> </body> </html>
